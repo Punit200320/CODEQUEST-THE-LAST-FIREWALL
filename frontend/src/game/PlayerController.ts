@@ -225,7 +225,15 @@ export class PlayerController {
     const dispX = this.hVel.x * dt;
     const dispZ = this.hVel.z * dt;
     if (dispX !== 0 || dispZ !== 0) {
+      const before = this.root.position.clone();
       this.root.moveWithCollisions(new Vector3(dispX, 0, dispZ));
+      // Zero velocity along any axis the collider blocked. Without this the
+      // perpendicular component keeps pushing into the wall every frame,
+      // causing ghost sliding / constant pressure.
+      const movedX = this.root.position.x - before.x;
+      const movedZ = this.root.position.z - before.z;
+      if (Math.abs(movedX) < Math.abs(dispX) * 0.5) this.hVel.x = 0;
+      if (Math.abs(movedZ) < Math.abs(dispZ) * 0.5) this.hVel.z = 0;
     }
 
     // Gravity + jump
@@ -253,6 +261,18 @@ export class PlayerController {
     if (this.grounded && this.input.pressedKey('Space')) {
       this.vy = JUMP_SPEED;
       this.grounded = false;
+    }
+
+    // Ceiling probe: stop an upward jump by hitting geometry overhead.
+    if (this.vy > 0) {
+      const upOrigin = this.root.position.add(new Vector3(0, 1.85, 0));
+      const upHit = this.scene.pickWithRay(
+        new Ray(upOrigin, new Vector3(0, 1, 0)),
+        (m) => !this.isPartOfPlayer(m),
+      );
+      if (upHit && upHit.pickedPoint && upHit.distance < 0.4) {
+        this.vy = 0; // gravity now pulls the player back down
+      }
     }
 
     this.vy += GRAVITY * dt;
