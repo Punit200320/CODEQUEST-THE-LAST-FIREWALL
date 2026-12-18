@@ -6,6 +6,8 @@ import { AudioManager } from './AudioManager';
  * (leaderboard / achievements / login). Kept separate from the in-world HUD.
  */
 
+export type ScoreEntry = import('../../api/types').ScoreEntry;
+
 export interface UIActions {
   newGame(): void;
   continueGame(): void;
@@ -14,6 +16,14 @@ export interface UIActions {
   setFullscreen(on: boolean): void;
   resumeFromPause(): void;
   restartGame(): void;
+  /** Resolves '' on success, otherwise an error message. */
+  login(username: string, password: string): Promise<string>;
+  /** Resolves '' on success, otherwise an error message. */
+  register(username: string, email: string, password: string): Promise<string>;
+  logout(): void;
+  fetchLeaderboard(): Promise<ScoreEntry[]>;
+  accountLabel(): string;
+  isAuthenticated(): boolean;
 }
 
 const LEVELS = [
@@ -97,6 +107,17 @@ export class UIManager {
   private goBackTo(name: string): void {
     this.audio.playClick();
     this.show(name);
+    if (name === 'home') this.refreshAccount();
+  }
+
+  /** Refresh the account status line + logout button on the home screen. */
+  private refreshAccount(): void {
+    const home = this.screens.get('home');
+    if (!home) return;
+    const line = home.querySelector('#cq-account');
+    const logout = home.querySelector<HTMLButtonElement>('#cq-logout');
+    if (line) line.textContent = this.actions.accountLabel();
+    if (logout) logout.style.display = this.actions.isAuthenticated() ? '' : 'none';
   }
 
   // ------------------------------------------------------------ build
@@ -108,7 +129,7 @@ export class UIManager {
     this.screens.set('controls', this.buildControls());
     this.screens.set('credits', this.buildCredits());
     this.screens.set('levels', this.buildLevels());
-    this.screens.set('leaderboard', this.buildPending('LEADERBOARD', 'Scores sync to the server after backend deployment.'));
+    this.screens.set('leaderboard', this.buildLeaderboard());
     this.screens.set('achievements', this.buildPending('ACHIEVEMENTS', 'Unlocked achievements will appear here once the server is live.'));
     this.screens.set('login', this.buildLogin());
     for (const s of this.screens.values()) this.root.appendChild(s);
@@ -123,6 +144,7 @@ export class UIManager {
     s.innerHTML =
       '<div class="home-logo">CODEQUEST</div>' +
       '<div class="home-logo-sub">— THE LAST FIREWALL —</div>' +
+      '<div id="cq-account" class="home-account">GUEST MODE</div>' +
       '<div class="menu-col">' +
       '<button data-a="newGame">NEW GAME</button>' +
       '<button data-a="continueGame">CONTINUE</button>' +
@@ -133,6 +155,7 @@ export class UIManager {
       '<button data-a="controls">CONTROLS</button>' +
       '<button data-a="credits">CREDITS</button>' +
       '<button data-a="login">LOGIN / REGISTER</button>' +
+      '<button data-a="logout" id="cq-logout" style="display:none">LOG OUT</button>' +
       '</div>';
     s.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -146,6 +169,7 @@ export class UIManager {
         else if (a === 'leaderboard') this.goBackTo('leaderboard');
         else if (a === 'achievements') this.goBackTo('achievements');
         else if (a === 'login') this.goBackTo('login');
+        else if (a === 'logout') { this.actions.logout(); this.refreshAccount(); }
       });
     });
     return s;
@@ -296,20 +320,84 @@ export class UIManager {
 
   private buildLogin(): HTMLElement {
     const s = el('div', 'screen login');
+    let mode: 'login' | 'register' = 'login';
     s.innerHTML =
       this.titleSmall('LOGIN / REGISTER') +
       '<div class="login-form">' +
-      '<input type="text" placeholder="username (disabled)" disabled autocomplete="off">' +
-      '<input type="password" placeholder="password (disabled)" disabled autocomplete="new-password">' +
+      '<input type="text" id="cq-username" placeholder="username" autocomplete="username" />' +
+      '<input type="email" id="cq-email" placeholder="email (register)" style="display:none" autocomplete="email" />' +
+      '<input type="password" id="cq-password" placeholder="password" autocomplete="current-password" />' +
+      '<p id="cq-auth-status" class="dim"></p>' +
       '<div class="menu-col">' +
-      '<button disabled>SIGN IN — COMING SOON</button>' +
-      '<button disabled>REGISTER — COMING SOON</button>' +
+      '<button data-submit>CONFIRM</button>' +
+      '<button data-toggle>SWITCH TO REGISTER</button>' +
       '</div>' +
-      '<p class="dim">Authentication is not available yet — it ships with the Spring Boot backend.</p>' +
-      '<p class="dim warn">You are playing in GUEST MODE. Progress is stored only on this device and is never uploaded.</p>' +
       '</div>' +
       '<div class="menu-col"><button data-back>BACK</button></div>';
+
+    const username = s.querySelector('#cq-username') as HTMLInputElement;
+    const email = s.querySelector('#cq-email') as HTMLInputElement;
+    const pass = s.querySelector('#cq-password') as HTMLInputElement;
+    const status = s.querySelector('#cq-auth-status') as HTMLElement;
+    const toggleBtn = s.querySelector('[data-toggle]') as HTMLButtonElement;
+    const submitBtn = s.querySelector('[data-submit]') as HTMLButtonElement;
+
+    const setMode = (m: typeof mode): void => {
+      mode = m;
+      email.style.display = m === 'register' ? '' : 'none';
+      toggleBtn.textContent = m === 'login' ? 'SWITCH TO REGISTER' : 'SWITCH TO LOGIN';
+      pass.setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
+    };
+    toggleBtn.addEventListener('click', () => setMode(mode === 'login' ? 'register' : 'login'));
+    submitBtn.addEventListener('click', async () => {
+      const u = username.value.trim();
+      const p = pass.value;
+      if (!u || !p) {
+        status.textContent = 'Enter username and password.';
+        return;
+      }
+      status.textContent = 'Working…';
+      const err = mode === 'login'
+        ? await this.actions.login(u, p)
+        : await this.actions.register(u, email.value.trim(), p);
+      if (err) {
+        status.textContent = err;
+      } else {
+        status.textContent = mode === 'login' ? 'Signed in.' : 'Registered — welcome!';
+        this.goBackTo('home');
+      }
+    });
     s.querySelector('button[data-back]')?.addEventListener('click', () => this.goBackTo('home'));
+    return s;
+  }
+
+  private buildLeaderboard(): HTMLElement {
+    const s = el('div', 'screen leaderboard');
+    s.innerHTML =
+      this.titleSmall('LEADERBOARD') +
+      '<div id="cq-lb-body" class="lb-body">Loading…</div>' +
+      '<div class="menu-col"><button data-back>BACK</button></div>';
+    const body = s.querySelector('#cq-lb-body') as HTMLElement;
+    s.querySelector('button[data-back]')?.addEventListener('click', () => this.goBackTo('home'));
+
+    const esc = (v: string): string =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    this.actions.fetchLeaderboard().then((rows) => {
+      if (!rows.length) {
+        body.innerHTML = '<p class="dim">No scores yet — complete a chapter to post one.</p>';
+        return;
+      }
+      body.innerHTML =
+        '<div class="lb-head"><span>#</span><span>PLAYER</span><span>SCORE</span></div>' +
+        rows.map((r, i) =>
+          `<div class="lb-row"><span class="lb-rank">${i + 1}</span>` +
+          `<span class="lb-name">${esc(r.username)}</span>` +
+          `<span class="lb-score">${r.points}</span></div>`,
+        ).join('');
+    }).catch(() => {
+      body.textContent = 'Cannot reach the server right now. Please check the backend connection.';
+    });
     return s;
   }
 }

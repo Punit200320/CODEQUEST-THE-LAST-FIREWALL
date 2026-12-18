@@ -2,6 +2,8 @@ import './style.css';
 import { Game } from './game/Game';
 import { sharedAudio } from './game/ui/AudioManager';
 import { UIManager } from './game/ui/UIManager';
+import { api } from './api/client';
+import { addGuestEnding, markGuestComplete, recordGuestScore } from './api/guestStore';
 
 async function boot(): Promise<void> {
   const app = document.getElementById('app');
@@ -22,6 +24,113 @@ async function boot(): Promise<void> {
   // --- Audio + UI manager ---
   const audio = sharedAudio;
   window.addEventListener('pointerdown', () => audio.resume(), { once: true });
+
+  // --- Backend sync (auth + sessions). Never blocks gameplay. ---
+  let currentUsername: string | null = null;
+  const activeSession = new Map<number, string>();
+
+  const friendlyError = (e: unknown): string =>
+    e instanceof Error && e.message ? e.message : 'Unexpected error.';
+
+  const tryLogin = async (u: string, p: string): Promise<string> => {
+    if (!api.available) return 'Backend is not connected (set VITE_API_BASE_URL) — playing as guest.';
+    try {
+      const r = await api.login({ username: u, password: p });
+      api.setToken(r.token);
+      currentUsername = r.username;
+      return '';
+    } catch (e) {
+      return friendlyError(e);
+    }
+  };
+
+  const tryRegister = async (u: string, email: string, p: string): Promise<string> => {
+    if (!api.available) return 'Backend is not connected (set VITE_API_BASE_URL).';
+    if (!email) return 'Email is required to register.';
+    try {
+      const r = await api.register({ username: u, email, password: p });
+      api.setToken(r.token);
+      currentUsername = r.username;
+      return '';
+    } catch (e) {
+      return friendlyError(e);
+    }
+  };
+
+  const fetchLeaderboard = async (): Promise<import('./api/types').ScoreEntry[]> => {
+    if (!api.available) return [];
+    try {
+      return await api.leaderboard();
+    } catch {
+      return [];
+    }
+  };
+
+  const accountLabel = (): string =>
+    api.authenticated && currentUsername ? `PLAYER: ${currentUsername} · ONLINE` : 'GUEST MODE · LOCAL SAVE';
+
+  const isAuthenticated = (): boolean => api.authenticated;
+
+  const ensureSession = async (chapter: number): Promise<string | null> => {
+    if (!api.authenticated) return null;
+    const existing = activeSession.get(chapter);
+    if (existing) return existing;
+    try {
+      const s = await api.startSession(chapter + 1);
+      activeSession.set(chapter, s.sessionId);
+      return s.sessionId;
+    } catch {
+      return null;
+    }
+  };
+
+  const reportCompletion = async (chapter: number, ending?: string): Promise<void> => {
+    const s = game.combat.getScore();
+    const idx = Math.max(0, chapter - 1);
+    // Guest (local) progress always recorded.
+    markGuestComplete(idx);
+    recordGuestScore(String(chapter), s.score);
+    if (ending) addGuestEnding(ending.toUpperCase().replace(/ /g, '_'));
+    if (!api.authenticated) return;
+
+    const decisionFor = (en?: string): string | undefined => {
+      if (!en) return undefined;
+      const d = en.toLowerCase();
+      if (d.includes('restore')) return 'RESTORE';
+      if (d.includes('destroy')) return 'DESTROY';
+      if (d.includes('control')) return 'CONTROL';
+      return undefined;
+    };
+    const sessionId = await ensureSession(chapter);
+    if (!sessionId) return;
+    const decision = chapter >= 5 ? decisionFor(ending) : undefined;
+    try {
+      await api.completeSession(sessionId, {
+        score: s.score,
+        kills: s.kills,
+        durationSeconds: 0,
+        difficultyLevel: 1,
+        memoryFragments: [],
+        decision,
+      });
+    } catch {
+      /* offline / cold start — ignore, gameplay unaffected */
+    }
+  };
+
+  const reportDecision = async (chapter: number, code: 'restore' | 'destroy' | 'control'): Promise<void> => {
+    if (!api.authenticated) {
+      addGuestEnding(code.toUpperCase());
+      return;
+    }
+    const sessionId = await ensureSession(chapter);
+    if (!sessionId) return;
+    try {
+      await api.decide(sessionId, { decision: code.toUpperCase() });
+    } catch {
+      /* ignore */
+    }
+  };
 
   const ui = new UIManager(app, audio, {
     newGame: () => {
@@ -52,6 +161,15 @@ async function boot(): Promise<void> {
       game.lockPointer();
     },
     restartGame: () => location.reload(),
+    login: tryLogin,
+    register: tryRegister,
+    logout: () => {
+      api.setToken(null);
+      currentUsername = null;
+    },
+    fetchLeaderboard,
+    accountLabel,
+    isAuthenticated,
   });
 
   // Start on the main menu (world paused behind it).
@@ -177,7 +295,9 @@ async function boot(): Promise<void> {
   app.appendChild(decisionBar);
   for (const b of Array.from(decisionBar.querySelectorAll('button[data-c]'))) {
     b.addEventListener('click', () => {
-      game.story.decideFinal(b.getAttribute('data-c') as 'restore' | 'destroy' | 'control');
+      const code = b.getAttribute('data-c') as 'restore' | 'destroy' | 'control';
+      game.story.decideFinal(code);
+      void reportDecision(game.story.currentChapter ?? 0, code);
     });
   }
 
@@ -245,6 +365,12 @@ async function boot(): Promise<void> {
     const key = `${story.phase}|${story.ending}|${story.decisionAvailable}`;
     if (key !== lastPhase) {
       lastPhase = key;
+      if (story.phase === 'complete' || story.phase === 'final') {
+        void reportCompletion(
+          game.story.currentChapter ?? 0,
+          story.phase === 'final' ? story.ending : story.ending === 'false' ? undefined : story.ending,
+        );
+      }
       if (story.phase === 'failed') {
         showOverlay('MISSION FAILED', 'The 30-minute countdown ended. NEXUS sealed the campus behind the firewall.');
       } else if (story.phase === 'complete') {
