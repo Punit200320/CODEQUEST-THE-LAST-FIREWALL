@@ -118,8 +118,20 @@ export class CameraManager {
     const targetPos = this.target.getAbsolutePosition();
     this.camera.target.copyFrom(targetPos);
 
-    // Obstacle avoidance: shrink radius if something blocks the view.
-    const radius = this.computeAvoidanceRadius(targetPos, this.curRadius);
+    // Floor/ceiling guard: keep the camera at a sane height above the player so
+    // it can't clip through the floor or float up into a ceiling/fog volume.
+    const cosB = Math.cos(this.curBeta);
+    let safeRadius = this.curRadius;
+    if (Math.abs(cosB) > 1e-4) {
+      const h = safeRadius * cosB;
+      const minH = 0.6;
+      const maxH = 9;
+      if (h < minH) safeRadius = Math.max(safeRadius, minH / cosB);
+      else if (h > maxH) safeRadius = Math.min(safeRadius, maxH / cosB);
+    }
+
+    // Obstacle avoidance: shrink radius if something blocks the view to the player.
+    const radius = this.computeAvoidanceRadius(targetPos, safeRadius);
     this.camera.radius = radius;
   }
 

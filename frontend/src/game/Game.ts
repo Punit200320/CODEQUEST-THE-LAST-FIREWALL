@@ -225,6 +225,7 @@ export class Game {
         this.deathHandled = true;
         window.setTimeout(() => {
           this.player.respawnAtCheckpoint();
+          this.cameraMgr.reset();
           this.deathHandled = false;
         }, 1600);
       } else if (this.player.stats.health > 0) {
@@ -241,6 +242,7 @@ export class Game {
     const spawn = this.environment.getSpawn();
     this.player.root.position.copyFrom(spawn);
     this.player.setCheckpoint(spawn.clone());
+    this.cameraMgr.reset();
   }
 
   setQuality(level: GraphicsLevel): void {
