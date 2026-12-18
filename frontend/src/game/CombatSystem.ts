@@ -59,6 +59,12 @@ export class CombatSystem {
     return { score: this.damage.score, kills: this.damage.kills, level: this.difficulty.level };
   }
 
+  /** Strip player weapons (capture) — leaves only melee. */
+  stripWeapons(): void {
+    this.weapons.strip();
+    this.pushMsg('EQUIPMENT STRIPPED — MELEE ONLY');
+  }
+
   update(dt: number): void {
     this.weapons.update(dt);
     this.effects.update(dt);

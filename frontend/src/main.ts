@@ -137,6 +137,22 @@ async function boot(): Promise<void> {
     });
   }
 
+  // Glitch interrupt (secret unlock): triggered by the story director.
+  const glitch = document.createElement('div');
+  glitch.className = 'glitch-overlay';
+  glitch.innerHTML =
+    '<div class="glitch-text">// SIGNAL CORRUPTED //</div>' +
+    '<div class="glitch-text g2">TRUTH_0xDD…</div>' +
+    '<div class="glitch-text g3">▚▞▚▞▚</div>';
+  glitch.style.display = 'none';
+  app.appendChild(glitch);
+  window.addEventListener('codequest:glitch', () => {
+    glitch.style.display = 'flex';
+    window.setTimeout(() => {
+      glitch.style.display = 'none';
+    }, 2200);
+  });
+
   // --- HUD refresh loop ---
   let lastPhase = '';
   setInterval(() => {

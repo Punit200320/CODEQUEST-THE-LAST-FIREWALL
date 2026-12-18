@@ -89,4 +89,13 @@ export class WeaponManager {
       this.reloading = false;
     }
   }
+
+  /** Strip all ranged weapons (capture) — leaves only the melee blade. */
+  strip(): void {
+    for (const w of this.weapons) {
+      if (w.kind !== 'melee') w.ammo = 0;
+    }
+    this.index = this.weapons.length - 1;
+    this.reloading = false;
+  }
 }

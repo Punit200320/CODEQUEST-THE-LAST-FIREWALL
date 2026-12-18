@@ -57,7 +57,11 @@ export class Game {
       applyZone: (zone) => this.goToZone(zone),
       onMissionComplete: () => {},
       onFailure: () => {},
-      onGlitch: () => {},
+      onGlitch: () => window.dispatchEvent(new CustomEvent('codequest:glitch')),
+      onCapture: () => {
+        this.player.stripEquipment();
+        this.combat.stripWeapons();
+      },
     });
     this.story.startNewGame();
 

@@ -61,6 +61,9 @@ export class PlayerController {
   /** When true, CombatSystem owns combat (no double-fire). */
   combatManaged = false;
 
+  /** True after Aryan is captured and stripped (Chapter 3). */
+  equipmentStripped = false;
+
   private hVel = Vector3.Zero();
   private vy = 0;
   private grounded = false;
@@ -142,6 +145,14 @@ export class PlayerController {
   getWeaponInfo(): { name: string; ammo: number; capacity: number } {
     const w = this.weapons[this.weaponIndex];
     return { name: w.name, ammo: w.ammo, capacity: w.capacity };
+  }
+
+  /** Called on capture (Chapter 3): hide the visible weapon and mark stripped. */
+  stripEquipment(): void {
+    if (this.equipmentStripped) return;
+    this.equipmentStripped = true;
+    this.rig.weapon.setEnabled(false);
+    this.pushMessage('You have been stripped of your equipment.');
   }
 
   setCheckpoint(pos: Vector3): void {

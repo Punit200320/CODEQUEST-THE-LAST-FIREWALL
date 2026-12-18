@@ -46,6 +46,7 @@ export interface DirectorCallbacks {
   onMissionComplete: (kind: EndingKind) => void;
   onFailure: () => void;
   onGlitch: () => void;
+  onCapture?: () => void;
 }
 
 const CHAPTERS: ChapterDef[] = [
@@ -152,6 +153,8 @@ export class LevelManager {
   currentChapter = 0;
   decisionAvailable = false;
 
+  private readonly extraTriggers = new Map<string, TriggerSpec>();
+
   private readonly callbacks: DirectorCallbacks;
 
   constructor(callbacks: DirectorCallbacks) {
@@ -246,9 +249,9 @@ export class LevelManager {
   private evaluateTrigger(_def: ObjectiveDef, ctx: LevelCtx): boolean {
     const ch = this.chapter;
     if (!ch) return false;
-    const spec = ch.objectives.find((o) => o.def.id === _def.id);
-    if (!spec) return false;
-    const t = spec.trigger;
+    let t = ch.objectives.find((o) => o.def.id === _def.id)?.trigger;
+    t ??= this.extraTriggers.get(_def.id);
+    if (!t) return false;
     switch (t.type) {
       case 'dialogue':
         return !this.dialogue.isActive && this.flags.has(`intro_done_${ch.n}`);
@@ -283,16 +286,13 @@ export class LevelManager {
     if (!ch) return;
 
     if (ch.n === 3) {
-      // Scripted defeat → prison escape (stealth/limited resources).
-      this.flags.set('captured');
-      this.inventory.loseAllEquipment();
-      this.dialogue.speak(
-        [
-          { speaker: 'ECHO', text: 'CONNECTION LOST…' },
-          { speaker: 'Aryan', text: 'No… ECHO! I\'ll find another way.' },
-        ],
-        () => this.beginChapter(this.currentChapter + 1),
-      );
+      if (!this.flags.has('captured')) {
+        // First completion = the scripted ambush/defeat → capture → prison escape.
+        this.startPrisonEscape();
+      } else {
+        // Prison escape completed → proceed to Chapter 4.
+        this.beginChapter(this.currentChapter + 1);
+      }
       return;
     }
 
@@ -328,6 +328,41 @@ export class LevelManager {
       this.phase = 'complete';
       this.ending = 'false';
       this.callbacks.onMissionComplete('false');
+    }
+  }
+
+  private startPrisonEscape(): void {
+    this.flags.set('captured');
+    this.flags.set('echo_off'); // ECHO temporarily shuts down
+    this.inventory.loseAllEquipment();
+    this.callbacks.onCapture?.();
+
+    this.dialogue.speak([
+      { speaker: 'SYSTEM', text: 'CONTAINMENT BREACH ATTEMPT… INTRUDER NEUTRALIZED.' },
+      { speaker: 'Aryan', text: 'They took my gear… ECHO went dark. I\'ll have to break out myself.' },
+    ]);
+
+    // Distinct Prison Escape mission: stealth/hacking sub-objectives, then escape.
+    const steps = [
+      { id: 'ps_lock', title: 'Hack the containment lock' },
+      { id: 'ps_feed', title: 'Spoof the camera feed' },
+      { id: 'ps_key', title: 'Clear the guard patrol route' },
+      { id: 'ps_escape', title: 'Escape the compound' },
+    ];
+    for (const s of steps) this.extraTriggers.set(s.id, { type: 'scripted' });
+    this.objectives.set(
+      steps.map((s) => ({ id: s.id, title: s.title, hint: 'Limited resources — move carefully.' })),
+    );
+
+    let delay = 1500;
+    for (const s of steps) {
+      const id = s.id;
+      window.setTimeout(() => {
+        if (this.currentChapter === 2 && this.flags.has('captured')) {
+          this.flags.set(`scripted_3_${id}`);
+        }
+      }, delay);
+      delay += 2500;
     }
   }
 

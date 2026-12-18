@@ -443,3 +443,46 @@ body,
 .decision-row button:hover {
   background: rgba(0, 229, 255, 0.34);
 }
+
+/* Glitch interrupt overlay (secret unlock) */
+.glitch-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #000;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.glitch-text {
+  font-family: monospace;
+  font-size: 40px;
+  color: #0ff;
+  text-shadow: 0 0 18px #0ff, 0 0 40px #f0f;
+  letter-spacing: 0.2em;
+  transform: skewX(-6deg);
+  animation: glitchJump 0.18s infinite steps(2);
+}
+
+.glitch-text.g2 {
+  color: #f0f;
+  font-size: 22px;
+  animation-delay: 0.03s;
+}
+
+.glitch-text.g3 {
+  color: #ff0;
+  font-size: 30px;
+  animation-delay: 0.06s;
+}
+
+@keyframes glitchJump {
+  0% { transform: translateX(0) skewX(-6deg); opacity: 1; }
+  30% { transform: translateX(6px) skewX(4deg); opacity: 0.7; }
+  70% { transform: translateX(-5px) skewX(-10deg); opacity: 0.85; }
+  100% { transform: translateX(0) skewX(-6deg); opacity: 1; }
+}
