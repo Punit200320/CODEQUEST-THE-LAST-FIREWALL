@@ -61,10 +61,10 @@ services:
 
     # SPA fallback: serve index.html for any non-root route so refreshes and
     # deep links never 404 (the Babylon app is client-rendered from index.html).
-    redirects:
-      - source: /*
+    routes:
+      - type: rewrite
+        source: /*
         destination: /index.html
-        type: 200
 
     envVars:
       - key: VITE_API_BASE_URL
