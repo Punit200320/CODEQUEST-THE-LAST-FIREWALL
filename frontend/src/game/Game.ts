@@ -29,6 +29,7 @@ export class Game {
   private level: GraphicsLevel = 'high';
   private disposed = false;
   private deathHandled = false;
+  private fpsTimer?: ReturnType<typeof setInterval>;
 
   constructor(container: HTMLCanvasElement) {
     this.engine = new Engine(container, true, {
@@ -105,11 +106,44 @@ export class Game {
       return new Vector3(-Math.sin(alpha), 0, -Math.cos(alpha)).normalize();
     };
 
+    // Dev hooks: ?fps=1 shows a live FPS counter; ?testglb=1 loads a real GLB
+    // to verify the loader pipeline end-to-end.
+    const dev = new URLSearchParams(window.location.search);
+    if (dev.get('fps') === '1') {
+      this.startFpsCounter();
+    }
+    if (dev.get('testglb') === '1') {
+      assets.loadGLB('/assets/models/test/DamagedHelmet.glb').then((meshes) => {
+        if (meshes && meshes.length) {
+          const model = meshes[0];
+          model.position.set(0, 1.6, 6);
+          model.scaling.scaleInPlace(2.2);
+          console.log(`[codequest] testglb loaded ${meshes.length} root mesh(es) + ${model.getChildMeshes().length} children`);
+        } else {
+          console.warn('[codequest] testglb returned null (fallback path active)');
+        }
+      });
+    }
+
     this.engine.runRenderLoop(() => {
       if (this.disposed) return;
       const dt = this.engine.getDeltaTime() / 1000;
       this.tick(dt);
     });
+  }
+
+  /** Live FPS badge (dev tool). Real measured engine framerate. */
+  private startFpsCounter(): void {
+    const el = document.createElement('div');
+    el.id = 'codequest-fps';
+    el.style.cssText =
+      'position:fixed;bottom:8px;right:10px;z-index:60;' +
+      'font:12px/1 "Courier New",monospace;color:#00e5ff;' +
+      'background:rgba(0,0,0,.55);padding:2px 8px;border:1px solid rgba(0,229,255,.4);border-radius:4px;';
+    document.body.appendChild(el);
+    this.fpsTimer = setInterval(() => {
+      el.textContent = `FPS ${this.engine.getFps().toFixed(0)}`;
+    }, 500);
   }
 
   private tick(dt: number): void {
@@ -189,6 +223,7 @@ export class Game {
 
   dispose(): void {
     this.disposed = true;
+    if (this.fpsTimer) clearInterval(this.fpsTimer);
     this.engine.stopRenderLoop();
     this.player.dispose();
     this.environment.dispose();

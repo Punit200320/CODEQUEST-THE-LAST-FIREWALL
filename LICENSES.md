@@ -53,5 +53,16 @@ pipeline so that properly licensed models can be dropped in later.
 All audio is generated procedurally at runtime with the Web Audio API. No external
 sound files are distributed.
 
+## GLB loader-test model (dev only, not gameplay)
+`frontend/public/assets/models/test/DamagedHelmet.glb` is the Khronos **glTF
+Sample Assets** "DamagedHelmet" model, licensed CC-BY-4.0 by *theblueturtle_*
+(original source: https://github.com/KhronosGroup/glTF-Sample-Assets). It is used
+**only** to verify the GLB loader pipeline (`?testglb=1`) and is not part of any
+gameplay content.
+
+## Test/Dev helper libraries
+`@babylonjs/gui` and `@babylonjs/materials` are added as dependencies (Apache-2.0,
+same Babylon.js family) for HUD/UI construction and shader material helpers.
+
 ## Fonts
 System monospace fonts (e.g. "Courier New") are used; no bundled font files.
