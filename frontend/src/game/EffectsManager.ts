@@ -26,10 +26,13 @@ export class EffectsManager {
 
   private readonly flashes: Flash[] = [];
   private readonly sparks: Spark[] = [];
+  private readonly beams: Flash[] = [];
   private readonly flashPool: Mesh[] = [];
   private readonly sparkPool: Mesh[] = [];
+  private readonly beamPool: Mesh[] = [];
   private readonly flashMat: StandardMaterial;
   private readonly sparkMat: StandardMaterial;
+  private readonly beamMat: StandardMaterial;
 
   private audioCtx: AudioContext | null = null;
 
@@ -37,6 +40,7 @@ export class EffectsManager {
     this.scene = scene;
     this.flashMat = this.makeEmissive();
     this.sparkMat = this.makeEmissive();
+    this.beamMat = this.makeEmissive();
     this.crosshair = this.makeDom('crosshair');
     this.hitmarker = this.makeDom('hitmarker');
     this.defeat = this.makeDom('defeat');
@@ -83,6 +87,21 @@ export class EffectsManager {
   explosion(position: Vector3): void {
     this.spawnSparks(position, new Color3(1, 0.5, 0.2), 16);
     this.spawnSparks(position, new Color3(1, 0.9, 0.6), 10);
+  }
+
+  /** Visible attack telegraph: a translucent laser line from `from` along `dir`. */
+  warningLaser(from: Vector3, dir: Vector3, length: number, color: Color3, duration: number): void {
+    let b = this.beamPool.pop();
+    if (!b) {
+      b = MeshBuilder.CreateBox('fx-beam', { width: 1, height: 1, depth: 1 }, this.scene);
+      b.material = this.beamMat;
+    }
+    b.setEnabled(true);
+    b.rotation.y = Math.atan2(dir.x, dir.z);
+    b.position.copyFrom(from).addInPlace(dir.scale(length / 2));
+    b.scaling.set(0.06, 0.06, length);
+    this.beamMat.emissiveColor = color;
+    this.beams.push({ mesh: b, t: Math.max(duration, 0.02) });
   }
 
   private spawnSparks(position: Vector3, color: Color3, count: number): void {
@@ -182,6 +201,16 @@ export class EffectsManager {
         f.mesh.setEnabled(false);
         this.flashPool.push(f.mesh);
         this.flashes.splice(i, 1);
+      }
+    }
+
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const b = this.beams[i];
+      b.t -= dt;
+      if (b.t <= 0) {
+        b.mesh.setEnabled(false);
+        this.beamPool.push(b.mesh);
+        this.beams.splice(i, 1);
       }
     }
 

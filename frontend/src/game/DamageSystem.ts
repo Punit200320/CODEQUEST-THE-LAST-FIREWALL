@@ -1,4 +1,4 @@
-import { Enemy } from './Enemy';
+import { EnemyBase } from './EnemyBase';
 
 /**
  * DamageSystem — centralizes damage application, kill detection, and score.
@@ -10,7 +10,7 @@ export class DamageSystem {
   onKill: (() => void) | null = null;
 
   /** Apply damage to an enemy. Returns true if it was destroyed. */
-  applyDamage(enemy: Enemy, amount: number): boolean {
+  applyDamage(enemy: EnemyBase, amount: number): boolean {
     if (!enemy.alive) return false;
     const killed = enemy.takeDamage(amount);
     if (killed) {

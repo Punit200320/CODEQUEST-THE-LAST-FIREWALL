@@ -211,6 +211,22 @@ export class EnvironmentManager {
     }
   }
 
+  /** True if a horizontal circle at (x,z) overlaps any vertical blocker AABB. */
+  collidesCircle(x: number, z: number, radius: number): boolean {
+    const r2 = radius * radius;
+    for (const m of this.blockers) {
+      const bb = m.getBoundingInfo().boundingBox;
+      const min = bb.minimumWorld;
+      const max = bb.maximumWorld;
+      const cx = clampNum(x, min.x, max.x);
+      const cz = clampNum(z, min.z, max.z);
+      const dx = x - cx;
+      const dz = z - cz;
+      if (dx * dx + dz * dz < r2) return true;
+    }
+    return false;
+  }
+
   applyQuality(q: QualitySettings): void {
     this.quality = q;
 

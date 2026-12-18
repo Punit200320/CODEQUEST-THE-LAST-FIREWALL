@@ -86,7 +86,7 @@ async function boot(): Promise<void> {
     const w = game.combat.getWeaponInfo();
     const sc = game.combat.getScore();
     weaponEl.textContent = `${w.name} — ${w.label}${w.reloading ? ' (reloading)' : ''}`;
-    killEl.textContent = `SCORE ${sc.score} · KILLS ${sc.kills}`;
+    killEl.textContent = `SCORE ${sc.score} · KILLS ${sc.kills} · AI LVL ${sc.level}`;
 
     const last = game.player.messages[game.player.messages.length - 1];
     msgEl.textContent = last ?? '';
