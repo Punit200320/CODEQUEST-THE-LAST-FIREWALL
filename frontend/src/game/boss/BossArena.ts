@@ -32,6 +32,7 @@ export class BossArena {
   private readonly container: TransformNode;
   private readonly lights: StandardMaterial[] = [];
   private readonly scene: Scene;
+  private coreMat: StandardMaterial | null = null;
   private time = 0;
 
   constructor(scene: Scene) {
@@ -119,6 +120,7 @@ export class BossArena {
     termBase.parent = this.container;
     const coreMat = new StandardMaterial('arena-core', scene);
     coreMat.emissiveColor = new Color3(0, 0.8, 1);
+    this.coreMat = coreMat;
     const core = MeshBuilder.CreateSphere('arena-core-sphere', { diameter: 1.4 }, scene);
     core.position.y = 1.6;
     core.material = coreMat;
@@ -164,6 +166,11 @@ export class BossArena {
         onPickup(p.kind);
       }
     }
+  }
+
+  /** Recolor the central AI core (e.g. green on Restore, purple on Control). */
+  setCoreColor(color: Color3): void {
+    if (this.coreMat) this.coreMat.emissiveColor = color;
   }
 
   dispose(): void {

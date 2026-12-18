@@ -209,8 +209,18 @@ async function boot(): Promise<void> {
           restore: 'NEXUS RESTORED — the guardian AI protects humanity once more.',
           destroy: 'NEXUS DESTROYED — a new era begins without the overseer.',
           control: 'NEXUS CONTROLLED — humanity holds the keys to its own protector.',
+          true_hero: 'You restored NEXUS, rescued Aarav, and kept ECHO alive. Humanity has its guardian again.',
+          cost_of_victory: 'Humanity survives — but a companion was lost along the way.',
+          rise_of_kaal: 'The countdown hit zero. Dr. Kaal\'s takeover succeeded. Neo-DAVV falls to its new master.',
+          fallen_hero: 'Aryan fell in the final mission. The campus is lost.',
+          new_villain: 'Aryan now commands NEXUS. He has become what he swore to destroy.',
+          false_victory: 'NEXUS is down — but memory fragments remain hidden. Some truths stay buried.',
         };
-        showOverlay('ENDING', `<p>${map[story.ending] ?? ''}</p>`);
+        showOverlay(
+          'ENDING',
+          `<p>${map[story.ending] ?? ''}</p>` +
+            `<p class="dim">MEMORY ${story.fragments}/5 · decision: ${String(story.ending).replace(/_/g, ' ')}</p>`,
+        );
       } else {
         hideOverlay();
       }

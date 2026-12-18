@@ -32,6 +32,7 @@ export class CombatSystem {
 
   private boss: NexusBoss | null = null;
   private arena: BossArena | null = null;
+  private pendingCoreColor: Color3 | null = null;
   private readonly healthUI: BossHealthUI;
 
   private readonly input: InputManager;
@@ -79,6 +80,12 @@ export class CombatSystem {
     this.pushMsg('EQUIPMENT STRIPPED — MELEE ONLY');
   }
 
+  /** Recolor the NEXUS central core (green on Restore, purple on Control). */
+  setArenaCoreColor(color: Color3): void {
+    this.pendingCoreColor = color;
+    this.arena?.setCoreColor(color);
+  }
+
   update(dt: number): void {
     this.weapons.update(dt);
     this.effects.update(dt);
@@ -105,7 +112,10 @@ export class CombatSystem {
           },
         });
       }
-      if (!this.arena) this.arena = new BossArena(this.scene);
+      if (!this.arena) {
+        this.arena = new BossArena(this.scene);
+        if (this.pendingCoreColor) this.arena.setCoreColor(this.pendingCoreColor);
+      }
       this.arena.update(dt, this.player.root.position, (kind) => this.pickup(kind));
       this.boss.update(dt, this.player.root.position);
       this.healthUI.update(this.boss.hp, this.boss.maxHp, this.boss.phaseManager.compute(this.boss.hp / this.boss.maxHp).index);

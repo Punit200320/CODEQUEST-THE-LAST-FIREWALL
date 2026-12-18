@@ -2,6 +2,7 @@ import { Vector3 } from '@babylonjs/core';
 import type { ZoneName } from '../EnvironmentManager';
 import { CheckpointSystem } from './CheckpointSystem';
 import { DialogueLine, DialogueSystem } from './DialogueSystem';
+import { resolveEnding, StoryEnding } from './EndingResolver';
 import { Inventory, ItemId } from './Inventory';
 import { MissionTimer } from './MissionTimer';
 import { ObjectiveDef, Objectives } from './Objectives';
@@ -32,7 +33,14 @@ interface ChapterDef {
   objectives: ObjectiveSpec[];
 }
 
-export type EndingKind = 'none' | 'false' | 'secret' | 'restore' | 'destroy' | 'control';
+export type EndingKind =
+  | 'none'
+  | 'false'
+  | 'secret'
+  | 'restore'
+  | 'destroy'
+  | 'control'
+  | StoryEnding;
 export type Phase = 'playing' | 'complete' | 'failed' | 'glitch' | 'final';
 
 export interface LevelCtx {
@@ -47,6 +55,8 @@ export interface DirectorCallbacks {
   onFailure: () => void;
   onGlitch: () => void;
   onCapture?: () => void;
+  /** Fired when a final decision resolves, so the world can reflect the new state. */
+  onWorldState?: (ending: EndingKind) => void;
 }
 
 const CHAPTERS: ChapterDef[] = [
@@ -135,6 +145,65 @@ const CHAPTERS: ChapterDef[] = [
 ];
 
 /**
+ * Post-Chapter-7 decision missions. Each choice becomes a distinct playable
+ * sequence (region objectives + a deadline), not a text screen.
+ */
+const DECISION_MISSIONS: Record<
+  'restore' | 'destroy' | 'control',
+  {
+    zone: ZoneName;
+    deadline: number;
+    hint: string;
+    intro: DialogueLine[];
+    steps: { id: string; title: string; x: number; z: number; r: number }[];
+  }
+> = {
+  restore: {
+    zone: 'digital',
+    deadline: 120,
+    hint: 'Move through the digital realm — repair the nodes before the window closes.',
+    intro: [
+      { speaker: 'NEXUS', text: 'CORE INITIATING. REBUILD MY CONSCIOUSNESS FROM THE FRAGMENTS.' },
+      { speaker: 'Aryan', text: 'I will piece you back together — the real NEXUS, not the one Kaal twisted.' },
+    ],
+    steps: [
+      { id: 'rep_node_a', title: 'Repair corrupted node A', x: -8, z: 6, r: 4 },
+      { id: 'rep_node_b', title: 'Repair corrupted node B', x: 8, z: -6, r: 4 },
+      { id: 'rep_core', title: 'Reach the central core', x: 0, z: 0, r: 5 },
+    ],
+  },
+  destroy: {
+    zone: 'factory',
+    deadline: 60,
+    hint: 'Shut the core down — then escape the facility before it collapses.',
+    intro: [
+      { speaker: 'Aryan', text: 'This AI is too dangerous. I will shut it down for good.' },
+      { speaker: 'SYSTEM', text: 'CORE SHUTDOWN PROTOCOL ARMED. FACILITY WILL COLLAPSE. EVACUATE.' },
+    ],
+    steps: [
+      { id: 'gen_1', title: 'Disable energy generator 1', x: -9, z: 5, r: 4 },
+      { id: 'gen_2', title: 'Disable energy generator 2', x: 9, z: -5, r: 4 },
+      { id: 'core_shutdown', title: 'Activate core shutdown', x: 0, z: 0, r: 5 },
+      { id: 'esc_facility', title: 'Escape the facility', x: 14, z: 0, r: 6 },
+    ],
+  },
+  control: {
+    zone: 'digital',
+    deadline: 90,
+    hint: 'Take the administrator keys and override Kaal\'s privileges in the maze.',
+    intro: [
+      { speaker: 'Aryan', text: 'If I control NEXUS, I control the future. No more overseers, no more Kaal.' },
+      { speaker: 'NEXUS', text: 'OVERRIDE DETECTED. TRANSFERRING ADMINISTRATOR ACCESS…' },
+    ],
+    steps: [
+      { id: 'admin_key_a', title: 'Collect admin key α', x: -10, z: 4, r: 4 },
+      { id: 'admin_key_b', title: 'Collect admin key β', x: 10, z: -4, r: 4 },
+      { id: 'admin_override', title: 'Override Kaal privileges', x: 0, z: 0, r: 5 },
+    ],
+  },
+};
+
+/**
  * LevelManager — story director. Owns chapters, objectives, dialogue, the
  * global mission timer, inventory, checkpoints, story flags, and the secret /
  * False-Victory ending branching. Advancing a chapter transitions the world
@@ -153,6 +222,10 @@ export class LevelManager {
   currentChapter = 0;
   decisionAvailable = false;
 
+  /** Active post-Chapter-7 decision mission, if any. */
+  decisionMission: 'restore' | 'destroy' | 'control' | null = null;
+
+  private readonly missionTimer = new MissionTimer();
   private readonly extraTriggers = new Map<string, TriggerSpec>();
 
   private readonly callbacks: DirectorCallbacks;
@@ -178,6 +251,9 @@ export class LevelManager {
   update(dt: number, ctx: LevelCtx): void {
     if (this.phase !== 'playing') return;
     this.timer.update(dt);
+
+    // Run the active decision mission's deadline.
+    if (this.decisionMission) this.missionTimer.update(dt);
 
     const current = this.objectives.current;
     if (!current) return;
@@ -210,9 +286,7 @@ export class LevelManager {
   }
 
   decideFinal(choice: 'restore' | 'destroy' | 'control'): void {
-    this.ending = choice;
-    this.phase = 'final';
-    this.callbacks.onMissionComplete(choice);
+    this.startDecisionMission(choice);
   }
 
   // ------------------------------------------------------------ internal
@@ -280,10 +354,17 @@ export class LevelManager {
     if (ch && id === 'find_fragment') {
       this.inventory.add('memory_fragment');
     }
-    this.objectives.completeCurrent();
-    if (this.objectives.allDone && ch) {
-      this.chapterComplete(ctx);
+    if (ch && id === 'rescue') {
+      this.flags.set('aarav_rescued');
     }
+    this.objectives.completeCurrent();
+    if (!this.objectives.allDone) return;
+
+    if (this.decisionMission) {
+      this.endDecisionMission(true);
+      return;
+    }
+    if (ch) this.chapterComplete(ctx);
   }
 
   private chapterComplete(_ctx: LevelCtx): void {
@@ -379,6 +460,46 @@ export class LevelManager {
     window.setTimeout(() => {
       if (this.currentChapter === 2) this.flags.set('scripted_3_defeat');
     }, 6000);
+  }
+
+  /**
+   * Begin the playable mission for the chosen decision. The mission runs under
+   * phase 'playing' with its own objective list and deadline; completing it (or
+   * failing the deadline) resolves the ending via the deterministic EndingResolver.
+   */
+  private startDecisionMission(choice: 'restore' | 'destroy' | 'control'): void {
+    const cfg = DECISION_MISSIONS[choice];
+    this.decisionMission = choice;
+    this.decisionAvailable = false;
+
+    this.callbacks.applyZone(cfg.zone);
+    this.objectives.set(cfg.steps.map((s) => ({ id: s.id, title: s.title, hint: cfg.hint })));
+    for (const s of cfg.steps) {
+      this.extraTriggers.set(s.id, { type: 'region', x: s.x, z: s.z, radius: s.r });
+    }
+
+    this.missionTimer.start(cfg.deadline, () => this.endDecisionMission(false));
+    this.phase = 'playing';
+    this.dialogue.speak(cfg.intro);
+  }
+
+  private endDecisionMission(success: boolean): void {
+    if (!this.decisionMission) return;
+    const ending = resolveEnding({
+      choice: this.decisionMission,
+      fragments: this.inventory.fragments,
+      secondsLeft: this.timer.remaining,
+      kaalDefeated: true,
+      companionAlive: !this.flags.has('echo_lost'),
+      aaravRescued: this.flags.has('aarav_rescued'),
+      missionSuccess: success,
+    });
+    this.decisionMission = null;
+    this.missionTimer.start(0);
+    this.phase = 'final';
+    this.ending = ending;
+    this.callbacks.onWorldState?.(ending);
+    this.callbacks.onMissionComplete(ending);
   }
 
   private fail(): void {

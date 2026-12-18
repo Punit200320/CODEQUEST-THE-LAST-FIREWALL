@@ -1,4 +1,4 @@
-import { Color4, Engine, Scene, Vector3 } from '@babylonjs/core';
+import { Color3, Color4, Engine, Scene, Vector3 } from '@babylonjs/core';
 import { AssetManager } from './AssetManager';
 import { CameraManager, CameraMode } from './CameraManager';
 import { CombatSystem } from './CombatSystem';
@@ -8,6 +8,7 @@ import { PALETTE } from './Palette';
 import { PlayerController } from './PlayerController';
 import { getQualitySettings } from './QualitySettings';
 import { LevelManager } from './story/LevelManager';
+import type { EndingKind } from './story/LevelManager';
 import type { GraphicsLevel } from './QualitySettings';
 import type { ZoneName } from './EnvironmentManager';
 
@@ -63,6 +64,15 @@ export class Game {
         this.player.stripEquipment();
         this.combat.stripWeapons();
       },
+      onWorldState: (ending) => {
+        const color =
+          ending === 'true_hero'
+            ? new Color3(0, 1, 0.5)
+            : ending === 'new_villain'
+              ? new Color3(0.6, 0.3, 1)
+              : new Color3(1, 0.2, 0.2);
+        this.combat.setArenaCoreColor(color);
+      },
     });
     this.story.startNewGame();
 
@@ -72,12 +82,20 @@ export class Game {
       const idx = Math.max(0, Math.min(6, parseInt(q, 10) || 0));
       this.story.forceChapter(idx);
     }
-    // Dev hook: ?ending= forces an ending screen (false|secret|restore|destroy|control).
+    // Dev hook: ?ending= forces an ending screen. Final endings -> phase 'final'.
     const endQ = new URLSearchParams(window.location.search).get('ending');
     if (endQ) {
-      const end = endQ as 'false' | 'secret' | 'restore' | 'destroy' | 'control';
-      this.story.phase = end === 'restore' || end === 'destroy' || end === 'control' ? 'final' : 'complete';
-      this.story.ending = end;
+      const FINAL_ENDINGS = new Set([
+        'restore', 'destroy', 'control',
+        'true_hero', 'cost_of_victory', 'rise_of_kaal', 'fallen_hero', 'new_villain',
+      ]);
+      this.story.phase = FINAL_ENDINGS.has(endQ) ? 'final' : 'complete';
+      this.story.ending = endQ as EndingKind;
+    }
+    // Dev hook: ?decision=restore|destroy|control starts that decision mission.
+    const decQ = new URLSearchParams(window.location.search).get('decision');
+    if (decQ === 'restore' || decQ === 'destroy' || decQ === 'control') {
+      this.story.decideFinal(decQ);
     }
     this.combat.onBossDefeated = () => this.story.flags.set('scripted_5_boss');
 
