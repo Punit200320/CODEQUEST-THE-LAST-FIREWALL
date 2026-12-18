@@ -1,110 +1,106 @@
-import {
-  Color3,
-  Color4,
-  Engine,
-  HemisphericLight,
-  MeshBuilder,
-  Scene,
-  StandardMaterial,
-  UniversalCamera,
-  Vector3,
-} from '@babylonjs/core';
+import { Color4, Engine, Scene, Vector3 } from '@babylonjs/core';
+import { AssetManager } from './AssetManager';
+import { CameraManager, CameraMode } from './CameraManager';
+import { CombatSystem } from './CombatSystem';
+import { EnvironmentManager } from './EnvironmentManager';
+import { InputManager } from './InputManager';
+import { PALETTE } from './Palette';
+import { PlayerController } from './PlayerController';
+import { getQualitySettings } from './QualitySettings';
+import type { GraphicsLevel } from './QualitySettings';
 
 /**
- * Game — owns the Babylon engine + scene lifecycle.
- *
- * Phase 0 scaffold: creates a minimal 3D scene with ground, lighting,
- * a universal camera, and a placeholder player mesh.
+ * Game — owns the Babylon engine/scene and wires the environment, the player
+ * controller, the camera manager, and the combat system together.
  */
 export class Game {
   readonly engine: Engine;
   readonly scene: Scene;
+  readonly environment: EnvironmentManager;
+  readonly player: PlayerController;
+  readonly combat: CombatSystem;
+
+  private readonly cameraMgr: CameraManager;
+  private readonly input: InputManager;
+  private level: GraphicsLevel = 'high';
   private disposed = false;
 
   constructor(container: HTMLCanvasElement) {
-    // Conservative defaults for integrated Radeon graphics.
     this.engine = new Engine(container, true, {
       adaptToDeviceRatio: true,
       powerPreference: 'low-power',
     });
 
     this.scene = new Scene(this.engine);
-    this.scene.clearColor = new Color4(0.02, 0.03, 0.06, 1);
+    this.scene.clearColor = new Color4(PALETTE.bg.r, PALETTE.bg.g, PALETTE.bg.b, 1);
+    this.scene.collisionsEnabled = true;
 
-    this.buildLighting();
-    this.buildWorld();
-    this.buildCamera(container);
-    this.buildPlayer();
+    const assets = new AssetManager(this.scene);
+    this.input = new InputManager(container);
+
+    this.environment = new EnvironmentManager(this.scene, assets, getQualitySettings(this.level));
+    this.environment.loadZone('campus');
+
+    const spawn = this.environment.getSpawn();
+    this.player = new PlayerController(this.scene, this.input, this.environment, spawn);
+    this.player.setCheckpoint(spawn.clone());
+
+    this.cameraMgr = new CameraManager(this.scene, container, this.player.root, this.input);
+
+    this.combat = new CombatSystem(this.scene, this.input, this.player, this.cameraMgr, this.environment);
+    this.player.combatManaged = true;
+
+    // Aim from the active camera's yaw.
+    this.player.aimDirProvider = () => {
+      const alpha = this.cameraMgr.camera.alpha;
+      return new Vector3(-Math.sin(alpha), 0, -Math.cos(alpha)).normalize();
+    };
 
     this.engine.runRenderLoop(() => {
-      if (!this.disposed) {
-        this.scene.render();
-      }
+      if (this.disposed) return;
+      const dt = this.engine.getDeltaTime() / 1000;
+      this.tick(dt);
     });
   }
 
-  private buildLighting(): void {
-    const hemi = new HemisphericLight('mainLight', new Vector3(0, 1, 0), this.scene);
-    hemi.intensity = 0.9;
-    hemi.diffuse = new Color3(0.2, 0.8, 1);
-    hemi.specular = new Color3(0, 0.5, 0.6);
-  }
+  private tick(dt: number): void {
+    this.input.update();
 
-  private buildWorld(): void {
-    // Grid floor.
-    const ground = MeshBuilder.CreateGround('ground', { width: 100, height: 100 }, this.scene);
-    const groundMat = new StandardMaterial('groundMat', this.scene);
-    groundMat.diffuseColor = new Color3(0.04, 0.06, 0.1);
-    groundMat.specularColor = new Color3(0, 0, 0);
-    ground.material = groundMat;
-
-    // A few neon "building" placeholder boxes to give spatial reference.
-    const wallMat = new StandardMaterial('wallMat', this.scene);
-    wallMat.diffuseColor = new Color3(0.08, 0.1, 0.18);
-    wallMat.emissiveColor = new Color3(0.03, 0.12, 0.2);
-
-    const offsets: [number, number, number][] = [
-      [0, 0, -8],
-      [8, 0, 0],
-      [-8, 0, 4],
-      [4, 0, 10],
-    ];
-    for (const [x, _y, z] of offsets) {
-      const box = MeshBuilder.CreateBox('wall', { width: 2, height: 4, depth: 2 }, this.scene);
-      box.position = new Vector3(x, 2, z);
-      box.material = wallMat;
+    if (!this.input.paused) {
+      this.environment.cameraYaw = this.cameraMgr.camera.alpha;
+      this.cameraMgr.setPlayerYaw(this.player.getFacingYaw());
+      this.player.update(dt);
+      this.combat.update(dt);
+      this.cameraMgr.update(dt);
     }
+
+    this.scene.render();
   }
 
-  private buildCamera(container: HTMLCanvasElement): void {
-    const camera = new UniversalCamera(
-      'camera',
-      new Vector3(0, 10, -14),
-      this.scene,
-    );
-    camera.setTarget(new Vector3(0, 1, 0));
-    camera.minZ = 0.1;
-    camera.maxZ = 500;
-    camera.speed = 0.4;
-
-    // Basic pointer look for navigation with left mouse button.
-    camera.inputs.addMouseWheel();
-    camera.detachControl();
-    camera.attachControl(container, true);
+  setQuality(level: GraphicsLevel): void {
+    this.level = level;
+    this.environment.applyQuality(getQualitySettings(level));
   }
 
-  private buildPlayer(): void {
-    const player = MeshBuilder.CreateSphere('player', { diameter: 1 }, this.scene);
-    player.position = new Vector3(0, 0.5, 0);
-    const mat = new StandardMaterial('playerMat', this.scene);
-    mat.diffuseColor = new Color3(0.1, 0.8, 0.9);
-    mat.emissiveColor = new Color3(0.05, 0.5, 0.6);
-    player.material = mat;
+  cycleZone(): string {
+    const zone = this.environment.nextZone();
+    const spawn = this.environment.getSpawn();
+    this.player.root.position.copyFrom(spawn);
+    this.player.setCheckpoint(spawn.clone());
+    return zone;
+  }
+
+  cycleCamera(): CameraMode {
+    this.cameraMgr.cycleMode();
+    return this.cameraMgr.mode;
   }
 
   dispose(): void {
     this.disposed = true;
     this.engine.stopRenderLoop();
+    this.player.dispose();
+    this.environment.dispose();
+    this.cameraMgr.camera.dispose();
     this.scene.dispose();
     this.engine.dispose();
   }
