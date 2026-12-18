@@ -280,7 +280,10 @@ export class PlayerController {
 
     if (hit && hit.pickedPoint && hit.distance < 2.6) {
       const groundY = hit.pickedPoint.y;
-      if (this.root.position.y < groundY) this.root.position.y = groundY;
+      // Snap the capsule feet to the floor surface. This counters any upward
+      // push from collision resolution so the player cannot drift into the sky.
+      const capsuleHalf = 0.9;
+      this.root.position.y = groundY + capsuleHalf;
       if (!this.grounded) {
         this.grounded = true;
         this.vy = 0;

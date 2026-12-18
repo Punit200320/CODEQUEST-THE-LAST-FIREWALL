@@ -175,7 +175,9 @@ export class Game {
       const height = Math.max((bb.max.y - bb.min.y), 0.001);
       const s = 1.8 / height;
       model.scaling.set(s, s, s);
-      model.position.set(0, -bb.min.y * s, 0);
+      // Drop the model so its feet sit at the capsule's base (ground), not the
+      // capsule center: the root capsule is 1.8 tall, so its bottom is -0.9.
+      model.position.set(0, -bb.min.y * s - 0.9, 0);
       model.parent = root;
       model.alwaysSelectAsActiveMesh = true;
 

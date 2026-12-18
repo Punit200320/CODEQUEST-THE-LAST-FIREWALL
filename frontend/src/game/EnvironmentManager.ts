@@ -85,11 +85,11 @@ export class EnvironmentManager {
     this.applyQuality(quality);
 
     // Pre-create spawn points.
-    this.spawnPoints.set('campus', new Vector3(0, 3, -16));
-    this.spawnPoints.set('lab', new Vector3(0, 3, -8));
-    this.spawnPoints.set('factory', new Vector3(0, 3, -8));
-    this.spawnPoints.set('arena', new Vector3(0, 3, -18));
-    this.spawnPoints.set('digital', new Vector3(0, 3, -8));
+    this.spawnPoints.set('campus', new Vector3(0, 0.9, -16));
+    this.spawnPoints.set('lab', new Vector3(0, 0.9, -8));
+    this.spawnPoints.set('factory', new Vector3(0, 0.9, -8));
+    this.spawnPoints.set('arena', new Vector3(0, 0.9, -18));
+    this.spawnPoints.set('digital', new Vector3(0, 0.9, -8));
   }
 
   // ---------------------------------------------------------------- public API
@@ -136,7 +136,7 @@ export class EnvironmentManager {
   }
 
   getSpawn(): Vector3 {
-    return (this.spawnPoints.get(this.current) ?? new Vector3(0, 3, -16)).clone();
+    return (this.spawnPoints.get(this.current) ?? new Vector3(0, 0.9, -16)).clone();
   }
 
   getZoneName(): ZoneName {

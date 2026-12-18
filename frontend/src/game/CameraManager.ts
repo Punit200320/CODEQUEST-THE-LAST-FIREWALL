@@ -21,6 +21,12 @@ interface ModeParams {
   targetBetaFollowsMouse: boolean;
 }
 
+/**
+ * Height above the gameplay root (foot level) that the camera aims at.
+ * The root is the collision capsule's base, so we target the chest (~1.4u up).
+ */
+const TARGET_HEIGHT = 1.4;
+
 const PARAMS: Record<CameraMode, ModeParams> = {
   [CameraMode.thirdPerson]: { beta: 1.05, radius: 4.5, alphaOffset: Math.PI, targetBetaFollowsMouse: true },
   [CameraMode.topDown]: { beta: 0.12, radius: 30, alphaOffset: 0, targetBetaFollowsMouse: false },
@@ -115,8 +121,12 @@ export class CameraManager {
     this.camera.alpha = this.curAlpha + this.recoilYaw;
     this.camera.beta = clamp(this.curBeta + this.recoilPitch, 0.1, 1.45);
 
-    const targetPos = this.target.getAbsolutePosition();
-    this.camera.target.copyFrom(targetPos);
+    // Aim at the character's chest, not the feet. The gameplay root sits at the
+    // capsule base (foot level); we look ~TARGET_HEIGHT above it so the whole
+    // body + weapon + environment are framed.
+    const feet = this.target.getAbsolutePosition();
+    const target = new Vector3(feet.x, feet.y + TARGET_HEIGHT, feet.z);
+    this.camera.target.copyFrom(target);
 
     // Floor/ceiling guard: keep the camera at a sane height above the player so
     // it can't clip through the floor or float up into a ceiling/fog volume.
@@ -130,9 +140,8 @@ export class CameraManager {
       else if (h > maxH) safeRadius = Math.min(safeRadius, maxH / cosB);
     }
 
-    // Obstacle avoidance: shrink radius if something blocks the view to the player.
-    const radius = this.computeAvoidanceRadius(targetPos, safeRadius);
-    this.camera.radius = radius;
+    // Obstacle avoidance: shrink radius if something blocks the view to the chest.
+    this.camera.radius = this.computeAvoidanceRadius(target, safeRadius);
   }
 
   private computeAvoidanceRadius(target: Vector3, radius: number): number {
@@ -144,7 +153,8 @@ export class CameraManager {
       target.z + radius * sinB * Math.cos(this.curAlpha),
     );
 
-    const origin = target.add(new Vector3(0, 1.6, 0));
+    // Cast from the chest target toward the desired camera position.
+    const origin = target;
     const dir = candidate.subtract(origin).normalize();
 
     const ray = new Ray(origin, dir);

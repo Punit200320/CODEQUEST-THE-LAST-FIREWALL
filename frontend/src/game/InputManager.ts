@@ -98,7 +98,14 @@ export class InputManager {
   }
 
   requestPointerLock(): void {
-    this.canvas.requestPointerLock?.();
+    // Pointer lock can be rejected (no user gesture, iframe, automation). Swallow
+    // the rejection so it doesn't surface as an unhandled console error.
+    try {
+      const p = this.canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      /* pointer lock unavailable — ignore */
+    }
   }
 
   /** Call every frame; clears per-frame accumulators. */
