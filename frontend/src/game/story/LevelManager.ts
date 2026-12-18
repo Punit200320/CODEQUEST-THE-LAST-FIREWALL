@@ -108,7 +108,7 @@ const CHAPTERS: ChapterDef[] = [
       { speaker: 'Dr. Kaal', text: 'It is corrupted. Destroy it, Aryan. Now.' },
     ],
     objectives: [
-      { def: { id: 'boss', title: 'Defeat NEXUS core', hint: 'Destroy the core to halt the countdown.' }, trigger: { type: 'enemies', count: 0 } },
+      { def: { id: 'boss', title: 'Defeat NEXUS core', hint: 'Destroy the core to halt the countdown.' }, trigger: { type: 'scripted' } },
     ],
   },
   {
@@ -216,6 +216,11 @@ export class LevelManager {
   }
 
   // ------------------------------------------------------------ internal
+
+  /** Jump directly to a chapter (development/testing hook). */
+  forceChapter(index: number): void {
+    this.beginChapter(Math.max(0, Math.min(CHAPTERS.length - 1, index)));
+  }
 
   private beginChapter(index: number): void {
     const ch = CHAPTERS[index];

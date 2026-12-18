@@ -98,4 +98,10 @@ export class WeaponManager {
     this.index = this.weapons.length - 1;
     this.reloading = false;
   }
+
+  /** Refill the current weapon's ammo (arena pickup). */
+  refillCurrent(): void {
+    const w = this.weapons[this.index];
+    if (w.kind !== 'melee') w.ammo = w.capacity;
+  }
 }

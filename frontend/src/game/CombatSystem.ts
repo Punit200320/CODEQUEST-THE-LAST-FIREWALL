@@ -10,6 +10,9 @@ import { NavigationSystem } from './NavigationSystem';
 import { PlayerController } from './PlayerController';
 import { ProjectileManager } from './ProjectileManager';
 import { WeaponDef, WeaponManager } from './WeaponManager';
+import { BossArena } from './boss/BossArena';
+import { BossHealthUI } from './boss/BossHealthUI';
+import { NexusBoss } from './boss/NexusBoss';
 
 /**
  * CombatSystem — ties weapons, projectiles, enemy AI, effects, navigation and
@@ -23,12 +26,22 @@ export class CombatSystem {
   readonly difficulty = new DifficultyManager();
   readonly enemies: EnemyManager;
 
+  /** Enable the NEXUS boss encounter (Chapter 5). */
+  bossEnabled = false;
+  onBossDefeated: (() => void) | null = null;
+
+  private boss: NexusBoss | null = null;
+  private arena: BossArena | null = null;
+  private readonly healthUI: BossHealthUI;
+
   private readonly input: InputManager;
   private readonly player: PlayerController;
   private readonly cameraMgr: CameraManager;
   private readonly environment: EnvironmentManager;
+  private readonly scene: Scene;
 
   constructor(scene: Scene, input: InputManager, player: PlayerController, cameraMgr: CameraManager, environment: EnvironmentManager) {
+    this.scene = scene;
     this.input = input;
     this.player = player;
     this.cameraMgr = cameraMgr;
@@ -36,6 +49,7 @@ export class CombatSystem {
 
     this.effects = new EffectsManager(scene);
     this.projectiles = new ProjectileManager(scene, this.effects);
+    this.healthUI = new BossHealthUI();
     this.damage.onKill = () => this.pushMsg('ROBOT DESTROYED +100');
 
     const nav = new NavigationSystem(environment);
@@ -74,10 +88,46 @@ export class CombatSystem {
     this.handleWeaponSwitching();
     this.handleReload();
 
-    const active = this.environment.getZoneName() === 'arena';
-    this.enemies.update(dt, this.player.root.position, active);
+    const zoneActive = this.environment.getZoneName() === 'arena';
+
+    if (this.bossEnabled) {
+      if (!this.boss) {
+        this.boss = new NexusBoss(this.scene, Vector3.Zero(), this.effects, {
+          onShootProjectile: (from, dir, speed, damage, color) => {
+            this.projectiles.spawn(from, dir, speed, damage, color ?? new Color3(1, 0.3, 0.3), 'enemy');
+          },
+          spawnDrone: (pos) => this.enemies.spawnDrone(pos),
+          damagePlayer: (amount) => this.player.takeDamage(amount),
+          onDefeated: () => {
+            this.onBossDefeated?.();
+            this.healthUI.hide();
+            this.pushMsg('NEXUS CORE COLLAPSED');
+          },
+        });
+      }
+      if (!this.arena) this.arena = new BossArena(this.scene);
+      this.arena.update(dt, this.player.root.position, (kind) => this.pickup(kind));
+      this.boss.update(dt, this.player.root.position);
+      this.healthUI.update(this.boss.hp, this.boss.maxHp, this.boss.phaseManager.compute(this.boss.hp / this.boss.maxHp).index);
+      this.healthUI.show();
+    } else {
+      this.healthUI.hide();
+    }
+
+    this.enemies.update(dt, this.player.root.position, zoneActive);
 
     this.effects.showDefeat(this.player.stats.health <= 0);
+  }
+
+  /** Arena pickup handling: ammo refill or health restore. */
+  private pickup(kind: 'ammo' | 'health'): void {
+    if (kind === 'health') {
+      this.player.heal(40);
+      this.pushMsg('+40 HEALTH');
+    } else {
+      this.weapons.refillCurrent();
+      this.pushMsg('AMMO REFILLED');
+    }
   }
 
   // ------------------------------------------------------------ input
@@ -159,6 +209,23 @@ export class CombatSystem {
 
   private hitTest(prev: Vector3, cur: Vector3, p: { kind: 'player' | 'enemy'; emp: boolean; damage: number }): boolean {
     if (p.kind === 'player') {
+      // NEXUS boss encounter: target external nodes or the core.
+      if (this.boss && this.bossEnabled) {
+        const nodes = this.boss.nodePositions();
+        for (let i = 0; i < nodes.length; i++) {
+          if (nodes[i] && segmentDistance(prev, cur, nodes[i]) < 2.2) {
+            this.boss.disableNode(i);
+            this.effects.hitMarker();
+            return true;
+          }
+        }
+        if (segmentDistance(prev, cur, this.boss.root.position) < 3.6) {
+          this.boss.takeDamage(p.damage);
+          this.effects.hitMarker();
+          return true;
+        }
+      }
+
       for (const e of this.enemies.alive) {
         if (segmentDistance(prev, cur, e.root.position) < 1.35) {
           if (p.emp) {

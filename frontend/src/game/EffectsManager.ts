@@ -89,6 +89,11 @@ export class EffectsManager {
     this.spawnSparks(position, new Color3(1, 0.9, 0.6), 10);
   }
 
+  /** Public spark burst (used by the boss for impact/armor damage). */
+  burstSparks(position: Vector3, color: Color3, count: number): void {
+    this.spawnSparks(position, color, count);
+  }
+
   /** Visible attack telegraph: a translucent laser line from `from` along `dir`. */
   warningLaser(from: Vector3, dir: Vector3, length: number, color: Color3, duration: number): void {
     let b = this.beamPool.pop();

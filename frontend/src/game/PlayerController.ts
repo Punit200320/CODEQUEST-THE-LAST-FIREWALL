@@ -155,6 +155,22 @@ export class PlayerController {
     this.pushMessage('You have been stripped of your equipment.');
   }
 
+  heal(amount: number): void {
+    this.stats.health = Math.min(this.stats.maxHealth, this.stats.health + amount);
+  }
+
+  /** Respawn at the saved checkpoint with full health (retry / restoration). */
+  respawnAtCheckpoint(): void {
+    const cp = this.currentCheckpoint;
+    if (cp) this.root.position.copyFrom(cp);
+    this.stats.health = this.stats.maxHealth;
+    this.stats.energy = this.stats.maxEnergy;
+    this.vy = 0;
+    this.grounded = true;
+    this.dodging = false;
+    this.pushMessage('Checkpoint restored.');
+  }
+
   setCheckpoint(pos: Vector3): void {
     this.currentCheckpoint = pos.clone();
   }

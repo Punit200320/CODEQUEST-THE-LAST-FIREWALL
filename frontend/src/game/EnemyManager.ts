@@ -47,6 +47,14 @@ export class EnemyManager {
     return this.enemies.filter((e) => e.alive);
   }
 
+  /** Spawn an extra drone (NEXUS boss). Respawns after a delay like other units. */
+  spawnDrone(pos: Vector3): void {
+    this.spawns.push({ kind: 'drone', pos });
+    const e = new EnemyBase(this.scene, pos, 'drone', this.mods(), this.nav, this.effects, this.playerRoot, this.cb);
+    this.enemies.push(e);
+    this.respawnT.push(8);
+  }
+
   private seed(): void {
     const defs: EnemySpawn[] = [
       { kind: 'security', pos: new Vector3(8, 1.5, 6) },

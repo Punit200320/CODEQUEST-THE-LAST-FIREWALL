@@ -27,6 +27,7 @@ export class Game {
   private readonly input: InputManager;
   private level: GraphicsLevel = 'high';
   private disposed = false;
+  private deathHandled = false;
 
   constructor(container: HTMLCanvasElement) {
     this.engine = new Engine(container, true, {
@@ -65,6 +66,14 @@ export class Game {
     });
     this.story.startNewGame();
 
+    // Dev hook: ?chapter=N jumps to a chapter (useful for demos/testing the boss).
+    const q = new URLSearchParams(window.location.search).get('chapter');
+    if (q) {
+      const idx = Math.max(0, Math.min(6, parseInt(q, 10) || 0));
+      this.story.forceChapter(idx);
+    }
+    this.combat.onBossDefeated = () => this.story.flags.set('scripted_5_boss');
+
     // Aim from the active camera's yaw.
     this.player.aimDirProvider = () => {
       const alpha = this.cameraMgr.camera.alpha;
@@ -92,6 +101,19 @@ export class Game {
         aliveEnemies: this.combat.enemies.alive.length,
         zone: this.environment.getZoneName(),
       });
+      // Boss encounter is the Chapter 5 (index 4) content.
+      this.combat.bossEnabled = this.story.currentChapter === 4;
+
+      // Defeat → retry via checkpoint restoration.
+      if (this.player.stats.health <= 0 && !this.deathHandled) {
+        this.deathHandled = true;
+        window.setTimeout(() => {
+          this.player.respawnAtCheckpoint();
+          this.deathHandled = false;
+        }, 1600);
+      } else if (this.player.stats.health > 0) {
+        this.deathHandled = false;
+      }
     }
 
     this.scene.render();
