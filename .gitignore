@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build outputs
+dist/
+build/
+out/
+target/
+*.class
+
+# Frontend
+frontend/dist/
+frontend/node_modules/
+
+# Backend
+backend/target/
+
+# Environment & secrets
+.env
+.env.local
+*.local
+application-local.properties
+
+# Logs / temp
+*.log
+*.pid
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Vite / Node
+npm-debug.log*
+yarn-error.log*
+
+# Env files keep the example
+!.env.example
