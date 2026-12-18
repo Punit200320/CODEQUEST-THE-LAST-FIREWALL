@@ -7,7 +7,7 @@ were **not** claimed as downloaded.
 ## Downloaded & integrated
 | File | Source URL | License | Size | Role | Animations |
 |---|---|---|---|---|---|
-| `frontend/public/assets/models/characters/Xbot.glb` | https://assets.babylonjs.com/meshes/Xbot.glb | Babylon.js official sample asset (repo license Apache-2.0); verify before commercial redistribution | 2,927,376 B | **Aryan** visible humanoid (capsule collision kept) | **7 animation groups** (idle/run/etc.; idle plays) |
+| `frontend/public/assets/models/characters/Xbot.glb` | https://assets.babylonjs.com/meshes/Xbot.glb | **CC-BY-4.0** (BabylonJS/Assets; verified) | 2,927,376 B | **Aryan** visible humanoid (capsule collision kept) | **7 animation groups** (idle/run/etc.; idle plays) |
 | `frontend/public/assets/models/test/DamagedHelmet.glb` | https://github.com/KhronosGroup/glTF-Sample-Assets | CC-BY-4.0 (theblueturtle_) | 3,773,916 B | GLB loader test (dev only) | none |
 
 ## Download requested but requiring manual interaction (NOT downloaded)

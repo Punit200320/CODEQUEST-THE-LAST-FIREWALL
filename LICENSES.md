@@ -62,11 +62,16 @@ gameplay content.
 
 ## Player character — Xbot (official Babylon.js sample)
 `frontend/public/assets/models/characters/Xbot.glb` is an official Babylon.js sample
-humanoid (source: https://assets.babylonjs.com/meshes/Xbot.glb), distributed under the
-Babylon.js Assets repository license (Apache-2.0). It is used here as Aryan's visible
-character (the gameplay capsule collision is retained). **Verify the license before any
-commercial redistribution**; for this project/hackathon use it is documented
-sample content.
+humanoid (source: https://assets.babylonjs.com/meshes/Xbot.glb). License **verified**
+as **Creative Commons Attribution 4.0 International (CC-BY-4.0)**:
+- Repo: https://github.com/BabylonJS/Assets — `LICENSE` file is CC BY 4.0, and the
+  README carries the CC BY 4.0 badge with *"unless specified otherwise in the asset
+  folder"*; no per-asset override is documented for this mesh.
+- CC BY 4.0 **permits the intended use** in this game (use and redistribution) with
+  attribution. It imposes attribution but no non-commercial or share-alike restriction.
+
+Xbot is used here as Aryan's visible character (the gameplay capsule collision is
+retained). **Attribution:** BabylonJS/Assets contributors, CC BY 4.0.
 
 ## Test/Dev helper libraries
 `@babylonjs/gui` and `@babylonjs/materials` are added as dependencies (Apache-2.0,
