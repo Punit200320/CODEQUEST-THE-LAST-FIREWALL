@@ -1,23 +1,29 @@
 # ---------- Build stage ----------
 FROM maven:3.9-eclipse-temurin-21 AS build
+
 WORKDIR /app
 
-# Resolve dependencies first (layer caching).
 COPY pom.xml .
-RUN mvn -B -q -DskipTests dependency:go-offline || true
+
+RUN mvn -B -DskipTests dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -q -DskipTests package
+
+RUN mvn -B -DskipTests clean package
 
 # ---------- Runtime stage ----------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-jammy
+
 WORKDIR /app
 
-# Non-root user for the container.
 RUN useradd --create-home codequest
+
+COPY --from=build /app/target/*.jar /app/app.jar
+
+RUN chown codequest:codequest /app/app.jar
+
 USER codequest
 
-COPY --from=build /app/target/*.jar app.jar
-
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+
+ENTRYPOINT ["java", "-Xms128m", "-Xmx256m", "-jar", "/app/app.jar"]
