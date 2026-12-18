@@ -100,6 +100,12 @@ export class PlayerController {
     this.root.ellipsoid = new Vector3(0.45, 0.9, 0.45);
     this.root.position.copyFrom(spawn);
 
+    // Collision-only collider: never render the capsule. The visible humanoid
+    // (Xbot) is a child mesh and renders independently of this parent visibility.
+    // Collision (checkCollisions + ellipsoid) is fully preserved.
+    this.root.isVisible = false;
+    this.root.visibility = 0;
+
     this.rig = this.buildRig();
     this.anim = new AnimationController(this.rig);
 
