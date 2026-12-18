@@ -68,4 +68,4 @@ services:
 
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://codequest-backend.onrender.com
+        value: https://codequest-backend-quq0.onrender.com
