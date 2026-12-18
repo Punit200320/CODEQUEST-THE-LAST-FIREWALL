@@ -54,7 +54,7 @@ services:
         sync: false
 
   # ---------------- Frontend (Babylon.js + Vite static) ----------------
-  - type: static
+  - type: web
     name: codequest-frontend
     runtime: static
     plan: free
