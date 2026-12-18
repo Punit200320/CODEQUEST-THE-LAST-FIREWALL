@@ -299,10 +299,14 @@ export class UIManager {
     s.innerHTML =
       this.titleSmall('LOGIN / REGISTER') +
       '<div class="login-form">' +
-      '<input type="text" placeholder="username" autocomplete="off">' +
-      '<input type="password" placeholder="password">' +
-      '<div class="menu-col"><button data-a="login">SIGN IN</button><button data-a="reg">REGISTER</button></div>' +
-      '<p class="dim">Authentication requires the backend. Guest mode is active locally.</p>' +
+      '<input type="text" placeholder="username (disabled)" disabled autocomplete="off">' +
+      '<input type="password" placeholder="password (disabled)" disabled autocomplete="new-password">' +
+      '<div class="menu-col">' +
+      '<button disabled>SIGN IN — COMING SOON</button>' +
+      '<button disabled>REGISTER — COMING SOON</button>' +
+      '</div>' +
+      '<p class="dim">Authentication is not available yet — it ships with the Spring Boot backend.</p>' +
+      '<p class="dim warn">You are playing in GUEST MODE. Progress is stored only on this device and is never uploaded.</p>' +
       '</div>' +
       '<div class="menu-col"><button data-back>BACK</button></div>';
     s.querySelector('button[data-back]')?.addEventListener('click', () => this.goBackTo('home'));
