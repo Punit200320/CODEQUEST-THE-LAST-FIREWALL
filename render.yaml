@@ -59,6 +59,13 @@ services:
     staticPublishPath: ./dist
     autoDeployTrigger: commit
 
+    # SPA fallback: serve index.html for any non-root route so refreshes and
+    # deep links never 404 (the Babylon app is client-rendered from index.html).
+    redirects:
+      - source: /*
+        destination: /index.html
+        type: 200
+
     envVars:
       - key: VITE_API_BASE_URL
         value: https://codequest-backend.onrender.com
