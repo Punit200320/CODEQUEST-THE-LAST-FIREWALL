@@ -1,4 +1,4 @@
-import { Color3, Color4, Engine, Scene, Vector3 } from '@babylonjs/core';
+import { Color3, Color4, Engine, MeshBuilder, Scene, Vector3 } from '@babylonjs/core';
 import { AssetManager } from './AssetManager';
 import { CameraManager, CameraMode } from './CameraManager';
 import { CombatSystem } from './CombatSystem';
@@ -125,6 +125,10 @@ export class Game {
       });
     }
 
+    // Replace the capsule's visible body with the Xbot humanoid (keeps the
+    // capsule's ellipsoid collision). Falls back to the capsule if load fails.
+    this.loadPlayerModel(assets);
+
     this.engine.runRenderLoop(() => {
       if (this.disposed) return;
       const dt = this.engine.getDeltaTime() / 1000;
@@ -144,6 +148,59 @@ export class Game {
     this.fpsTimer = setInterval(() => {
       el.textContent = `FPS ${this.engine.getFps().toFixed(0)}`;
     }, 500);
+  }
+
+  /**
+   * Load the Xbot humanoid as the visible player body. The gameplay capsule is
+   * kept (invisible) as the transform + ellipsoid collision root. The model is
+   * scaled to ~1.8u, parented to the root, and its first available animation
+   * group (idle/run) is played. A visible procedural rifle is attached to the
+   * right side. Everything is optional: if the GLB fails to load, the capsule
+   * remains (gameplay is unaffected).
+   */
+  private loadPlayerModel(assets: AssetManager): void {
+    assets.loadGLB('/assets/models/characters/Xbot.glb').then((meshes) => {
+      if (!meshes || !meshes.length) return;
+      const model = meshes[0];
+      const root = this.player.root;
+
+      // Hide the capsule + procedural sub-meshes (keep for collision/transform).
+      root.getChildMeshes(true).forEach((m) => {
+        m.isVisible = false;
+        m.isPickable = false;
+      });
+
+      // Scale to target height.
+      const bb = model.getHierarchyBoundingVectors(true);
+      const height = Math.max((bb.max.y - bb.min.y), 0.001);
+      const s = 1.8 / height;
+      model.scaling.set(s, s, s);
+      model.position.set(0, -bb.min.y * s, 0);
+      model.parent = root;
+      model.alwaysSelectAsActiveMesh = true;
+
+      const groups = assets.getLoadedAnimationGroups('/assets/models/characters/Xbot.glb');
+      console.log(`[codequest] Xbot rendered (${groups.length} animation groups)`);
+      if (groups.length) {
+        const idle = groups.find((g) => /idle/i.test(g.name)) || groups[0];
+        idle.play(true);
+      }
+
+      // Visible procedural rifle attached near the right hand.
+      const gun = MeshBuilder.CreateBox('aryan-rifle', { width: 0.12, height: 0.14, depth: 0.9 }, this.scene);
+      gun.material = assets.steel();
+      gun.position.set(0.3, 1.15, 0.15);
+      gun.rotation.x = -0.35;
+      gun.parent = model;
+      const barrel = MeshBuilder.CreateBox('aryan-rifle-barrel', { width: 0.07, height: 0.07, depth: 1.1 }, this.scene);
+      barrel.material = assets.effect(new Color3(0, 0.898, 1));
+      barrel.position.set(0.3, 1.15, 0.72);
+      barrel.parent = model;
+      const mag = MeshBuilder.CreateBox('aryan-rifle-mag', { width: 0.09, height: 0.3, depth: 0.16 }, this.scene);
+      mag.material = assets.steel();
+      mag.position.set(0.3, 0.98, 0.18);
+      mag.parent = model;
+    });
   }
 
   private tick(dt: number): void {

@@ -60,6 +60,14 @@ Sample Assets** "DamagedHelmet" model, licensed CC-BY-4.0 by *theblueturtle_*
 **only** to verify the GLB loader pipeline (`?testglb=1`) and is not part of any
 gameplay content.
 
+## Player character — Xbot (official Babylon.js sample)
+`frontend/public/assets/models/characters/Xbot.glb` is an official Babylon.js sample
+humanoid (source: https://assets.babylonjs.com/meshes/Xbot.glb), distributed under the
+Babylon.js Assets repository license (Apache-2.0). It is used here as Aryan's visible
+character (the gameplay capsule collision is retained). **Verify the license before any
+commercial redistribution**; for this project/hackathon use it is documented
+sample content.
+
 ## Test/Dev helper libraries
 `@babylonjs/gui` and `@babylonjs/materials` are added as dependencies (Apache-2.0,
 same Babylon.js family) for HUD/UI construction and shader material helpers.

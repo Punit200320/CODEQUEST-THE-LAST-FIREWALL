@@ -1,4 +1,4 @@
-import { AbstractMesh, Color3, DynamicTexture, Scene, SceneLoader, StandardMaterial, Texture } from '@babylonjs/core';
+import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Scene, SceneLoader, StandardMaterial, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders'; // registers the GLTF/GLB loader
 import { PALETTE } from './Palette';
 
@@ -14,6 +14,7 @@ export class AssetManager {
   private readonly materials = new Map<string, StandardMaterial>();
   private readonly screens = new Map<string, DynamicTexture>();
   private readonly glbCache = new Map<string, Promise<AbstractMesh[] | null>>();
+  private readonly glbAnims = new Map<string, AnimationGroup[]>();
 
   /** Cumulative async-load progress (for loading screens / HUD). */
   readonly progress = { loaded: 0, total: 0 };
@@ -37,11 +38,19 @@ export class AssetManager {
       this.progress.loaded = ev.loaded;
       if (onProgress && ev.total > 0) onProgress(ev.loaded / ev.total);
     }).then(
-      (result) => result.meshes.filter((m) => !m.parent) as AbstractMesh[],
+      (result) => {
+        this.glbAnims.set(url, result.animationGroups.slice());
+        return result.meshes.filter((m) => !m.parent) as AbstractMesh[];
+      },
       () => null,
     );
     this.glbCache.set(url, load);
     return load;
+  }
+
+  /** Animation groups captured from the most recent successful load of `url`. */
+  getLoadedAnimationGroups(url: string): AnimationGroup[] {
+    return this.glbAnims.get(url) ?? [];
   }
 
   /**
