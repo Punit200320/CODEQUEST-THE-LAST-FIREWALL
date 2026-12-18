@@ -170,6 +170,23 @@ export class Game {
     return this.cameraMgr.mode;
   }
 
+  get isPaused(): boolean {
+    return this.input.paused;
+  }
+
+  lockPointer(): void {
+    this.input.requestPointerLock();
+  }
+
+  setPaused(p: boolean): void {
+    this.input.paused = p;
+  }
+
+  restartStory(): void {
+    this.deathHandled = false;
+    this.story.startNewGame();
+  }
+
   dispose(): void {
     this.disposed = true;
     this.engine.stopRenderLoop();

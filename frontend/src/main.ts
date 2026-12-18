@@ -1,5 +1,7 @@
 import './style.css';
 import { Game } from './game/Game';
+import { AudioManager } from './game/ui/AudioManager';
+import { UIManager } from './game/ui/UIManager';
 
 async function boot(): Promise<void> {
   const app = document.getElementById('app');
@@ -16,6 +18,45 @@ async function boot(): Promise<void> {
   }
 
   const game = new Game(canvas);
+
+  // --- Audio + UI manager ---
+  const audio = new AudioManager();
+  window.addEventListener('pointerdown', () => audio.resume(), { once: true });
+
+  const ui = new UIManager(app, audio, {
+    newGame: () => {
+      game.restartStory();
+      ui.hideAll();
+      game.setPaused(false);
+      game.lockPointer();
+    },
+    continueGame: () => {
+      ui.hideAll();
+      game.setPaused(false);
+      game.lockPointer();
+    },
+    selectLevel: (i) => {
+      ui.hideAll();
+      game.story.forceChapter(i);
+      game.setPaused(false);
+      game.lockPointer();
+    },
+    applyQuality: (level) => game.setQuality(level),
+    setFullscreen: (on) => {
+      if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    },
+    resumeFromPause: () => {
+      ui.hideAll();
+      game.setPaused(false);
+      game.lockPointer();
+    },
+    restartGame: () => location.reload(),
+  });
+
+  // Start on the main menu (world paused behind it).
+  game.setPaused(true);
+  ui.getHome();
 
   // --- HUD ---
   const hud = document.createElement('div');
@@ -158,7 +199,15 @@ async function boot(): Promise<void> {
 
   // --- HUD refresh loop ---
   let lastPhase = '';
+  let lastPaused = false;
   setInterval(() => {
+    // Pause menu: follow Escape-driven pause state (only when not in a menu).
+    if (!ui.isOpen()) {
+      if (game.isPaused && !lastPaused) ui.showPause();
+      else if (!game.isPaused && lastPaused) ui.hideAll();
+    }
+    lastPaused = game.isPaused;
+
     const s = game.player.stats;
     hpFill.style.width = `${(s.health / s.maxHealth) * 100}%`;
     enFill.style.width = `${(s.energy / s.maxEnergy) * 100}%`;
@@ -219,7 +268,8 @@ async function boot(): Promise<void> {
         showOverlay(
           'ENDING',
           `<p>${map[story.ending] ?? ''}</p>` +
-            `<p class="dim">MEMORY ${story.fragments}/5 · decision: ${String(story.ending).replace(/_/g, ' ')}</p>`,
+            `<p class="dim">MEMORY ${story.fragments}/5 · decision: ${String(story.ending).replace(/_/g, ' ')}</p>` +
+            `<p class="dim">FINAL SCORE ${game.combat.getScore().score} · KILLS ${game.combat.getScore().kills}</p>`,
         );
       } else {
         hideOverlay();
