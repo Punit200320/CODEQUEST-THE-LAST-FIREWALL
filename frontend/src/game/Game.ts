@@ -72,6 +72,13 @@ export class Game {
       const idx = Math.max(0, Math.min(6, parseInt(q, 10) || 0));
       this.story.forceChapter(idx);
     }
+    // Dev hook: ?ending= forces an ending screen (false|secret|restore|destroy|control).
+    const endQ = new URLSearchParams(window.location.search).get('ending');
+    if (endQ) {
+      const end = endQ as 'false' | 'secret' | 'restore' | 'destroy' | 'control';
+      this.story.phase = end === 'restore' || end === 'destroy' || end === 'control' ? 'final' : 'complete';
+      this.story.ending = end;
+    }
     this.combat.onBossDefeated = () => this.story.flags.set('scripted_5_boss');
 
     // Aim from the active camera's yaw.

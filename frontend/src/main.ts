@@ -112,8 +112,11 @@ async function boot(): Promise<void> {
   overlay.appendChild(overlayBody);
 
   function showOverlay(title: string, bodyHtml: string): void {
-    overlayBody.innerHTML = `<h2>${title}</h2>${bodyHtml}`;
+    overlayBody.innerHTML =
+      `<h2>${title}</h2>${bodyHtml}` +
+      '<button class="dg-next ov-restart">RESTART</button>';
     overlay.style.display = 'flex';
+    overlayBody.querySelector('.ov-restart')?.addEventListener('click', () => location.reload());
   }
   function hideOverlay(): void {
     overlay.style.display = 'none';
@@ -207,7 +210,7 @@ async function boot(): Promise<void> {
           destroy: 'NEXUS DESTROYED — a new era begins without the overseer.',
           control: 'NEXUS CONTROLLED — humanity holds the keys to its own protector.',
         };
-        showOverlay('ENDING', `<p>${map[story.ending] ?? ''}</p><button class="dg-next" onclick="location.reload()">RESTART</button>`);
+        showOverlay('ENDING', `<p>${map[story.ending] ?? ''}</p>`);
       } else {
         hideOverlay();
       }
