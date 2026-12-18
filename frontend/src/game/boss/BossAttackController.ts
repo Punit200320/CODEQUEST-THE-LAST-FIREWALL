@@ -37,15 +37,20 @@ export class BossAttackController {
   }
 
   next(phase: BossPhaseInfo): BossAttackSpec {
-    // Dedicated drone window in drone phases; otherwise cycle through options.
-    const available = ORDER.filter((k) => {
-      if (k === 'drones' && !phase.spawnDrones) return false;
-      if (k === 'area' && phase.index < 1) return false;
-      if (k === 'shockwave' && phase.index < 1) return false;
-      return this.remaining[k] <= 0;
+    // Phase guard applies to BOTH pools: drones only in drone phases; area and
+    // shockwave only from phase index >= 1.
+    const allowed = ORDER.filter((k) => {
+      if (k === 'drones') return phase.spawnDrones;
+      if (k === 'area') return phase.index >= 1;
+      if (k === 'shockwave') return phase.index >= 1;
+      return true;
     });
 
-    const pool = available.length ? available : ORDER.filter((k) => this.remaining[k] <= 0 || k === 'volley');
+    // Prefer off-cooldown allowed attacks; fall back to allowed (even if on
+    // cooldown) so the pool is never empty — but never violates the phase guard.
+    const ready = allowed.filter((k) => this.remaining[k] <= 0);
+    const pool = ready.length ? ready : allowed;
+
     const kind = pool[this.pick % pool.length];
     this.pick += 1;
     const spec = ATTACKS[kind];
