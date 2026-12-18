@@ -13,8 +13,9 @@ RUN mvn -B -q -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-# Non-root user for the container.
-RUN useradd --create-home --uid 1000 codequest
+# Non-root user for the container (UID 10001 avoids clashing with the base
+# image's existing UID 1000 user, which broke `useradd --uid 1000`).
+RUN useradd --create-home --uid 10001 codequest
 USER codequest
 
 COPY --from=build /app/target/*.jar app.jar
