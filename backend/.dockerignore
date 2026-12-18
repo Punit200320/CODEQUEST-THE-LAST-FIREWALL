@@ -1,0 +1,8 @@
+target/
+.git/
+.gitignore
+*.log
+.idea/
+.vscode/
+Dockerfile
+.dockerignore

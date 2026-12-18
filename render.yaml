@@ -1,0 +1,71 @@
+# Render Blueprint — CodeQuest: The Last Firewall
+# Deploys 3 services on one Render account:
+#   1. Free PostgreSQL database
+#   2. Spring Boot backend (Docker Web Service, free plan)
+#   3. Babylon.js + Vite frontend (Static Site)
+databases:
+  - name: codequest-db
+    plan: free
+    region: oregon
+    ipAllowList: []
+
+services:
+  # Spring Boot Backend
+  - type: web
+    name: codequest-backend
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: neon
+
+      - key: PORT
+        value: "8080"
+
+      - key: JWT_SECRET
+        generateValue: true
+
+      - key: DB_URL
+        fromDatabase:
+          name: codequest-db
+          property: connectionString
+
+      - key: DB_USERNAME
+        fromDatabase:
+          name: codequest-db
+          property: user
+
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: codequest-db
+          property: password
+
+      - key: ALLOWED_ORIGINS
+        value: https://codequest-frontend.onrender.com
+
+  # Babylon.js + Vite Frontend
+  - type: web
+    name: codequest-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: commit
+
+    # SPA fallback: serve index.html for any non-root route so refreshes and
+    # deep links never 404 (the Babylon app is client-rendered from index.html).
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://codequest-backend-quq0.onrender.com
