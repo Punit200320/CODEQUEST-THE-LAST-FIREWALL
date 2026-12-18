@@ -1,13 +1,23 @@
-# CodeQuest backend — production image (Render / any Docker host)
-FROM eclipse-temurin:21-jre
-
+# ---------- Build stage ----------
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 
-# Expect the fat jar from `mvn -DskipTests package`.
-COPY target/*.jar app.jar
+# Resolve dependencies first (layer caching).
+COPY pom.xml .
+RUN mvn -B -q -DskipTests dependency:go-offline || true
+
+COPY src ./src
+RUN mvn -B -q -DskipTests package
+
+# ---------- Runtime stage ----------
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+
+# Non-root user for the container.
+RUN useradd --create-home --uid 1000 codequest
+USER codequest
+
+COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8080
-
-ENV JAVA_OPTS=""
-
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
