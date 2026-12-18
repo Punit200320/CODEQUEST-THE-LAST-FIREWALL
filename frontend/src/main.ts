@@ -1,6 +1,6 @@
 import './style.css';
 import { Game } from './game/Game';
-import { AudioManager } from './game/ui/AudioManager';
+import { sharedAudio } from './game/ui/AudioManager';
 import { UIManager } from './game/ui/UIManager';
 
 async function boot(): Promise<void> {
@@ -20,7 +20,7 @@ async function boot(): Promise<void> {
   const game = new Game(canvas);
 
   // --- Audio + UI manager ---
-  const audio = new AudioManager();
+  const audio = sharedAudio;
   window.addEventListener('pointerdown', () => audio.resume(), { once: true });
 
   const ui = new UIManager(app, audio, {

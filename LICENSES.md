@@ -30,8 +30,19 @@ panels only** (PNG). Per the pack's own `README.txt`:
 
 These images are **draft concept/reference material provided by the user** for visual
 direction. They are **not** used as in-game replacements for 3D gameplay, and they
-are **not** redistributed as content. No GLB/GLTF/FBX models were shipped in the
-packs, so no third-party 3D model licenses are implicated.
+are **not** redistributed as content.
+
+**Authoritative inventory (unzipped, this repo):**
+| Archive | Contents |
+|---|---|
+| `CodeQuest_Visual_Asset_Pack.zip` | 16 PNG (characters, enemies, environments, weapons, effects, HUD, menus, NEXUS boss reference, animation strips) + `README.txt` |
+| `CodeQuest_Visual_Reference.zip` | 1 PNG (`CodeQuest_3D_Game_Reference.png`) |
+
+**File types present:** PNG, TXT only. **File types NOT present in the delivered zips:**
+GLB, GLTF, FBX, SVG, WAV, OGG. Although the task brief lists those asset types, none
+were actually included in the uploaded archives, so there is nothing of those types to
+license or integrate. The `AssetManager.loadGLB` pipeline exists and is ready to consume
+properly licensed GLB/GLTF models once they are provided.
 
 ## 3D models
 No external 3D model files (GLB/GLTF/FBX) are bundled. All runtime meshes are

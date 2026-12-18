@@ -128,6 +128,76 @@ export class AudioManager {
     }
   }
 
+  /** Energy weapon shot (zap + low thump). */
+  playWeapon(): void {
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1300, t);
+    osc.frequency.exponentialRampToValueAtTime(180, t + 0.09);
+    g.gain.setValueAtTime(0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(g).connect(this.sfx);
+    osc.start(t);
+    osc.stop(t + 0.12);
+
+    const thump = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(180, t);
+    thump.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+    tg.gain.setValueAtTime(0.12, t);
+    tg.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    thump.connect(tg).connect(this.sfx);
+    thump.start(t);
+    thump.stop(t + 0.11);
+  }
+
+  /** Explosion (filtered noise burst). */
+  playExplosion(): void {
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const frames = Math.floor(ctx.sampleRate * 0.4);
+    const buf = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < frames; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / frames, 2);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 900;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.34, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    src.connect(filter).connect(g).connect(this.sfx);
+    src.start(t);
+    src.stop(t + 0.44);
+  }
+
+  /** Energy shield shimmer. */
+  playShield(): void {
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, t);
+    osc.frequency.exponentialRampToValueAtTime(900, t + 0.15);
+    g.gain.setValueAtTime(0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    osc.connect(g).connect(this.sfx);
+    osc.start(t);
+    osc.stop(t + 0.2);
+  }
+
   setMasterVolume(v: number): void {
     this.masterVol = v;
     if (this.master) this.master.gain.value = v;
@@ -141,3 +211,6 @@ export class AudioManager {
     if (this.sfx) this.sfx.gain.value = v;
   }
 }
+
+/** Shared procedural audio instance (used by both UI and gameplay FX). */
+export const sharedAudio = new AudioManager();

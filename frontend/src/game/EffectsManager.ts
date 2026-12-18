@@ -1,4 +1,5 @@
 import { Color3, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { sharedAudio } from './ui/AudioManager';
 
 interface Flash {
   mesh: Mesh;
@@ -67,6 +68,7 @@ export class EffectsManager {
   // ------------------------------------------------------------ FX
 
   muzzleFlash(position: Vector3, dir: Vector3, color: Color3): void {
+    sharedAudio.playWeapon();
     let m = this.flashPool.pop();
     if (!m) {
       m = MeshBuilder.CreateIcoSphere('fx-flash', { radius: 0.14, subdivisions: 0 }, this.scene);
@@ -85,6 +87,7 @@ export class EffectsManager {
   }
 
   explosion(position: Vector3): void {
+    sharedAudio.playExplosion();
     this.spawnSparks(position, new Color3(1, 0.5, 0.2), 16);
     this.spawnSparks(position, new Color3(1, 0.9, 0.6), 10);
   }
