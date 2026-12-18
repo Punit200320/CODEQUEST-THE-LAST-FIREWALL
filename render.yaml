@@ -54,8 +54,9 @@ services:
         sync: false
 
   # ---------------- Frontend (Babylon.js + Vite static) ----------------
-  - type: static_site
+  - type: web
     name: codequest-frontend
+    runtime: static
     repo: https://github.com/Punit200320/CODEQUEST-THE-LAST-FIREWALL
     rootDir: frontend
     buildCommand: npm ci && npm run build
