@@ -1,0 +1,46 @@
+# LICENSES — CodeQuest: The Last Firewall
+
+This file records the provenance and licensing of every material asset used in the
+project. CodeQuest avoids paid APIs, paid assets, and unlicensed third-party content.
+
+## Engine & libraries (open source)
+| Component | License | Notes |
+|---|---|---|
+| Babylon.js core + loaders (`@babylonjs/core`, `@babylonjs/loaders`) | Apache-2.0 | WebGL rendering engine; GLTF/GLB loader |
+| TypeScript / Vite | Apache-2.0 / MIT | Build tooling |
+| Spring Boot 3 / Spring Security | Apache-2.0 | Backend framework |
+| JWT (jjwt) | Apache-2.0 | Token library |
+| PostgreSQL / H2 / Flyway | PostgreSQL / EPL / Apache-2.0 | Persistence |
+| Node.js | MIT | Runtime for tooling |
+
+## Original project assets (ours)
+All 3D meshes, materials, textures, shaders, UI, story, audio (procedural Web Audio),
+and code in this repository are original works owned by the project authors. No
+third-party paid assets were purchased.
+
+## Attached "asset pack" (CONCEPT ART — NOT redistributable 3D)
+The two attached ZIP files (`CodeQuest_Visual_Reference.zip`,
+`CodeQuest_Visual_Asset_Pack (1).zip`) contain **concept art and cropped reference
+panels only** (PNG). Per the pack's own `README.txt`:
+
+> "Concept art and cropped reference panels. Animation strips are illustrative, not
+> aligned game-ready sprite atlases. 3D artwork is PNG imagery, not rigged 3D models.
+> UI values are illustrative. Individual assets may need redrawing, background
+> removal and frame alignment before use."
+
+These images are **draft concept/reference material provided by the user** for visual
+direction. They are **not** used as in-game replacements for 3D gameplay, and they
+are **not** redistributed as content. No GLB/GLTF/FBX models were shipped in the
+packs, so no third-party 3D model licenses are implicated.
+
+## 3D models
+No external 3D model files (GLB/GLTF/FBX) are bundled. All runtime meshes are
+procedural geometry generated in-engine. The `AssetManager` provides a GLTF loader
+pipeline so that properly licensed models can be dropped in later.
+
+## Audio
+All audio is generated procedurally at runtime with the Web Audio API. No external
+sound files are distributed.
+
+## Fonts
+System monospace fonts (e.g. "Courier New") are used; no bundled font files.

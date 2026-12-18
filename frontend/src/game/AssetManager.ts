@@ -1,4 +1,5 @@
-import { Color3, DynamicTexture, Scene, StandardMaterial } from '@babylonjs/core';
+import { AbstractMesh, Color3, DynamicTexture, Scene, SceneLoader, StandardMaterial, Texture } from '@babylonjs/core';
+import '@babylonjs/loaders'; // registers the GLTF/GLB loader
 import { PALETTE } from './Palette';
 
 /**
@@ -12,10 +13,55 @@ export class AssetManager {
 
   private readonly materials = new Map<string, StandardMaterial>();
   private readonly screens = new Map<string, DynamicTexture>();
+  private readonly glbCache = new Map<string, Promise<AbstractMesh[] | null>>();
+
+  /** Cumulative async-load progress (for loading screens / HUD). */
+  readonly progress = { loaded: 0, total: 0 };
 
   constructor(scene: Scene) {
     this.scene = scene;
     this.particleDot = this.makeRadialTexture(64, '#ffffff', 'rgba(255,255,255,0)');
+  }
+
+  /**
+   * Load a GLB/glTF model with caching, progress reporting and a safe fallback
+   * (resolves null on failure so gameplay never breaks). Returns root meshes.
+   */
+  loadGLB(url: string, onProgress?: (pct: number) => void): Promise<AbstractMesh[] | null> {
+    if (!url) return Promise.resolve(null);
+    const cached = this.glbCache.get(url);
+    if (cached) return cached;
+
+    const load = SceneLoader.ImportMeshAsync('', '', url, this.scene, (ev) => {
+      this.progress.total = ev.total || this.progress.total;
+      this.progress.loaded = ev.loaded;
+      if (onProgress && ev.total > 0) onProgress(ev.loaded / ev.total);
+    }).then(
+      (result) => result.meshes.filter((m) => !m.parent) as AbstractMesh[],
+      () => null,
+    );
+    this.glbCache.set(url, load);
+    return load;
+  }
+
+  /**
+   * Async image texture with a procedural fallback on load error (so the game
+   * keeps running even if a texture file is missing).
+   */
+  loadImageTexture(url: string, fallbackKey: string, size = 256): Promise<Texture> {
+    return new Promise((resolve) => {
+      const tex = new Texture(url, this.scene, false, true, Texture.TRILINEAR_SAMPLINGMODE,
+        () => resolve(tex),
+        () => {
+          const key = fallbackKey || 'missing-image';
+          let dt = this.screens.get(key);
+          if (!dt) {
+            dt = this.makeRadialTexture(size, '#ff007f', '#0B1020');
+            this.screens.set(key, dt);
+          }
+          resolve(dt);
+        });
+    });
   }
 
   /** Soft radial gradient (used for particles). */

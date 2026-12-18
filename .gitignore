@@ -39,3 +39,6 @@ yarn-error.log*
 
 # Env files keep the example
 !.env.example
+
+# Attached reference packs (concept art only, not runtime assets)
+assets_src/

@@ -126,6 +126,32 @@ export class BossArena {
     core.material = coreMat;
     core.parent = this.container;
 
+    // ---- Visual-only neon accents (kept separate from gameplay collision) ----
+    const neonCyan = new StandardMaterial('arena-neon-cyan', scene);
+    neonCyan.emissiveColor = new Color3(0, 0.898, 1);
+    neonCyan.disableLighting = true;
+    const neonPink = new StandardMaterial('arena-neon-pink', scene);
+    neonPink.emissiveColor = new Color3(1, 0, 0.498);
+    neonPink.disableLighting = true;
+
+    // Radial neon floor ring.
+    const RING = 24;
+    const N = 72;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const bar = MeshBuilder.CreateBox('arena-neon-bar', { width: 0.18, height: 0.04, depth: 2.2 }, scene);
+      bar.position.set(Math.cos(a) * RING, 0.03, Math.sin(a) * RING);
+      bar.rotation.y = -a - Math.PI / 2;
+      bar.material = i % 3 === 0 ? neonPink : neonCyan;
+      bar.parent = this.container;
+    }
+    // Inner glowing floor disc under the core.
+    const glowDisc = MeshBuilder.CreateDisc('arena-neon-disc', { radius: 7, tessellation: 48 }, scene);
+    glowDisc.rotation.x = Math.PI / 2;
+    glowDisc.position.y = 0.02;
+    glowDisc.material = neonCyan;
+    glowDisc.parent = this.container;
+
     // Floating pickups.
     this.addPickup(new Vector3(-6, 2, 12), 'ammo', new Color3(0.2, 1, 0.4));
     this.addPickup(new Vector3(6, 2, -12), 'ammo', new Color3(0.2, 1, 0.4));
