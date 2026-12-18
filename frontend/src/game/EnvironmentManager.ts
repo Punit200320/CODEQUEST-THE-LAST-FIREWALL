@@ -291,14 +291,16 @@ export class EnvironmentManager {
   // ---------------------------------------------------------------- setup
 
   private setupLights(): void {
+    // Balanced, bright lighting so the scene is clearly readable.
     const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0.2), this.scene);
-    hemi.intensity = 0.5;
-    hemi.diffuse = new Color3(0.35, 0.8, 1);
-    hemi.groundColor = new Color3(0.05, 0.06, 0.12);
+    hemi.intensity = 0.9;
+    hemi.diffuse = new Color3(0.5, 0.85, 1);
+    hemi.groundColor = new Color3(0.15, 0.16, 0.22);
 
     const dir = new DirectionalLight('dir', new Vector3(0.4, -1, 0.3), this.scene);
-    dir.intensity = 0.6;
-    dir.diffuse = new Color3(0.6, 0.85, 1);
+    dir.intensity = 0.95;
+    dir.diffuse = new Color3(0.8, 0.92, 1);
+    dir.position.set(20, 30, 10);
   }
 
   // ---------------------------------------------------------------- helpers

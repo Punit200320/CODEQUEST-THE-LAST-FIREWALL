@@ -202,38 +202,8 @@ async function boot(): Promise<void> {
   const killEl = statsEl.querySelector('.killscore') as HTMLElement;
   const msgEl = statsEl.querySelector('.msg') as HTMLElement;
 
-  // --- control panel ---
-  const bar = document.createElement('div');
-  bar.className = 'panel';
-
-  for (const level of ['low', 'medium', 'high'] as const) {
-    const b = document.createElement('button');
-    b.textContent = level.toUpperCase();
-    b.dataset.level = level;
-    if (level === 'high') b.classList.add('active');
-    b.addEventListener('click', () => {
-      game.setQuality(level);
-      for (const btn of Array.from(bar.querySelectorAll('button[data-level]'))) btn.classList.remove('active');
-      b.classList.add('active');
-    });
-    bar.appendChild(b);
-  }
-
-  const zoneBtn = document.createElement('button');
-  zoneBtn.textContent = 'ZONE ▸ campus';
-  zoneBtn.addEventListener('click', () => {
-    zoneBtn.textContent = `ZONE ▸ ${game.cycleZone()}`;
-  });
-  bar.appendChild(zoneBtn);
-
-  const camBtn = document.createElement('button');
-  camBtn.textContent = 'CAM ▸ third-person';
-  camBtn.addEventListener('click', () => {
-    camBtn.textContent = `CAM ▸ ${game.cycleCamera()}`;
-  });
-  bar.appendChild(camBtn);
-
-  app.appendChild(bar);
+  // (Production HUD: dev control panel removed — graphics settings live in the
+  //  pause menu, and the zone + camera debug buttons are dev-only.)
 
   // --- Story HUD ---
   const storyPanel = document.createElement('div');

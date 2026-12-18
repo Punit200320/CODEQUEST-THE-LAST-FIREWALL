@@ -22,7 +22,7 @@ interface ModeParams {
 }
 
 const PARAMS: Record<CameraMode, ModeParams> = {
-  [CameraMode.thirdPerson]: { beta: 1.15, radius: 6.5, alphaOffset: Math.PI, targetBetaFollowsMouse: true },
+  [CameraMode.thirdPerson]: { beta: 1.05, radius: 4.5, alphaOffset: Math.PI, targetBetaFollowsMouse: true },
   [CameraMode.topDown]: { beta: 0.12, radius: 30, alphaOffset: 0, targetBetaFollowsMouse: false },
   [CameraMode.isometric]: { beta: 0.98, radius: 18, alphaOffset: Math.PI / 4, targetBetaFollowsMouse: false },
   [CameraMode.sideScroll]: { beta: Math.PI / 2 - 0.12, radius: 16, alphaOffset: Math.PI / 2, targetBetaFollowsMouse: false },
@@ -44,12 +44,12 @@ export class CameraManager {
   private readonly input: InputManager;
 
   private curAlpha = Math.PI;
-  private curBeta = 1.15;
-  private curRadius = 6.5;
+  private curBeta = 1.05;
+  private curRadius = 4.5;
 
   private tgtAlpha = Math.PI;
-  private tgtBeta = 1.15;
-  private tgtRadius = 6.5;
+  private tgtBeta = 1.05;
+  private tgtRadius = 4.5;
 
   private playerYaw = 0;
   private recoilYaw = 0;
@@ -62,8 +62,8 @@ export class CameraManager {
 
     this.camera = new ArcRotateCamera('playerCam', this.curAlpha, this.curBeta, this.curRadius, Vector3.Zero(), scene);
     this.camera.attachControl(canvas, true);
-    this.camera.minZ = 0.1;
-    this.camera.maxZ = 1000;
+    this.camera.minZ = 0.3;
+    this.camera.maxZ = 2000;
     this.camera.wheelDeltaPercentage = 0.02;
     this.camera.pinchPrecision = 60;
     // We drive alpha/beta/radius manually; disable built-in orbit inputs.
@@ -132,7 +132,7 @@ export class CameraManager {
       target.z + radius * sinB * Math.cos(this.curAlpha),
     );
 
-    const origin = target.add(new Vector3(0, 1, 0));
+    const origin = target.add(new Vector3(0, 1.6, 0));
     const dir = candidate.subtract(origin).normalize();
 
     const ray = new Ray(origin, dir);
@@ -141,10 +141,22 @@ export class CameraManager {
       const dist = hit.pickedPoint.subtract(origin).length();
       const distToCandidate = origin.subtract(candidate).length();
       if (dist < distToCandidate) {
-        return Math.max(dist - 0.5, 1.2);
+        return Math.max(dist - 0.5, 1.5);
       }
     }
     return radius;
+  }
+
+  /** Snap the camera back to the default third-person framing (spawn/respawn/chapter). */
+  reset(): void {
+    this.mode = CameraMode.thirdPerson;
+    const p = PARAMS[this.mode];
+    this.tgtAlpha = this.playerYaw + p.alphaOffset;
+    this.tgtBeta = p.beta;
+    this.tgtRadius = p.radius;
+    this.curAlpha = this.tgtAlpha;
+    this.curBeta = this.tgtBeta;
+    this.curRadius = this.tgtRadius;
   }
 }
 
