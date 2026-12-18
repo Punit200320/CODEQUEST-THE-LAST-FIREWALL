@@ -76,7 +76,69 @@ async function boot(): Promise<void> {
 
   app.appendChild(bar);
 
+  // --- Story HUD ---
+  const storyPanel = document.createElement('div');
+  storyPanel.className = 'story-panel';
+  storyPanel.innerHTML =
+    '<div class="sp-title"></div>' +
+    '<div class="sp-sub"></div>' +
+    '<div class="sp-row"><span class="sp-timer"></span><span class="sp-frags"></span></div>' +
+    '<div class="sp-objectives"></div>';
+  app.appendChild(storyPanel);
+  const stTitle = storyPanel.querySelector('.sp-title') as HTMLElement;
+  const stSub = storyPanel.querySelector('.sp-sub') as HTMLElement;
+  const stTimer = storyPanel.querySelector('.sp-timer') as HTMLElement;
+  const stFrags = storyPanel.querySelector('.sp-frags') as HTMLElement;
+  const stObj = storyPanel.querySelector('.sp-objectives') as HTMLElement;
+
+  // Dialogue box
+  const dlg = document.createElement('div');
+  dlg.className = 'dialogue';
+  dlg.style.display = 'none';
+  dlg.innerHTML = '<div class="dg-speaker"></div><div class="dg-text"></div><button class="dg-next">NEXT ▸</button>';
+  app.appendChild(dlg);
+  const dgSpeaker = dlg.querySelector('.dg-speaker') as HTMLElement;
+  const dgText = dlg.querySelector('.dg-text') as HTMLElement;
+  const dgNext = dlg.querySelector('.dg-next') as HTMLElement;
+  dgNext.addEventListener('click', () => game.story.advanceDialogue());
+
+  // Overlay (mission complete / failed / ending)
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.style.display = 'none';
+  app.appendChild(overlay);
+  const overlayBody = document.createElement('div');
+  overlayBody.className = 'overlay-body';
+  overlay.appendChild(overlayBody);
+
+  function showOverlay(title: string, bodyHtml: string): void {
+    overlayBody.innerHTML = `<h2>${title}</h2>${bodyHtml}`;
+    overlay.style.display = 'flex';
+  }
+  function hideOverlay(): void {
+    overlay.style.display = 'none';
+  }
+
+  // Decision bar (final boss)
+  const decisionBar = document.createElement('div');
+  decisionBar.className = 'decision-bar';
+  decisionBar.innerHTML =
+    '<span>NEXUS core disabled. Choose its fate:</span>' +
+    '<div class="decision-row">' +
+    '<button data-c="restore">RESTORE</button>' +
+    '<button data-c="destroy">DESTROY</button>' +
+    '<button data-c="control">CONTROL</button>' +
+    '</div>';
+  decisionBar.style.display = 'none';
+  app.appendChild(decisionBar);
+  for (const b of Array.from(decisionBar.querySelectorAll('button[data-c]'))) {
+    b.addEventListener('click', () => {
+      game.story.decideFinal(b.getAttribute('data-c') as 'restore' | 'destroy' | 'control');
+    });
+  }
+
   // --- HUD refresh loop ---
+  let lastPhase = '';
   setInterval(() => {
     const s = game.player.stats;
     hpFill.style.width = `${(s.health / s.maxHealth) * 100}%`;
@@ -90,6 +152,52 @@ async function boot(): Promise<void> {
 
     const last = game.player.messages[game.player.messages.length - 1];
     msgEl.textContent = last ?? '';
+
+    // Story panel
+    const story = game.story;
+    stTitle.textContent = story.title;
+    stSub.textContent = story.subtitle;
+    stTimer.textContent = '⏱ ' + story.timerLabel;
+    stFrags.textContent = 'MEMORY ' + story.fragments + '/5';
+    stObj.innerHTML = story.objectives
+      .list()
+      .map((o) => `<div class="obj ${o.done ? 'done' : ''}">${o.done ? '✔' : '▸'} ${o.title}</div>`)
+      .join('');
+
+    // Dialogue
+    if (story.dialogue.isActive && story.dialogue.current) {
+      dlg.style.display = 'block';
+      dgSpeaker.textContent = story.dialogue.current.speaker;
+      dgText.textContent = story.dialogue.current.text;
+    } else {
+      dlg.style.display = 'none';
+    }
+
+    // Overlays (only rebuild on state change)
+    const key = `${story.phase}|${story.ending}|${story.decisionAvailable}`;
+    if (key !== lastPhase) {
+      lastPhase = key;
+      if (story.phase === 'failed') {
+        showOverlay('MISSION FAILED', 'The 30-minute countdown ended. NEXUS sealed the campus behind the firewall.');
+      } else if (story.phase === 'complete') {
+        if (story.ending === 'false') {
+          showOverlay('MISSION COMPLETE', 'You silenced NEXUS and the countdown halted. The campus is safe.<br><small class="dim">The firewalls hold — for now.</small>');
+        } else {
+          showOverlay('MISSION COMPLETE', 'All threats neutralized. Neo-DAVV breathes again.');
+        }
+      } else if (story.phase === 'final') {
+        const map: Record<string, string> = {
+          restore: 'NEXUS RESTORED — the guardian AI protects humanity once more.',
+          destroy: 'NEXUS DESTROYED — a new era begins without the overseer.',
+          control: 'NEXUS CONTROLLED — humanity holds the keys to its own protector.',
+        };
+        showOverlay('ENDING', `<p>${map[story.ending] ?? ''}</p><button class="dg-next" onclick="location.reload()">RESTART</button>`);
+      } else {
+        hideOverlay();
+      }
+    }
+
+    decisionBar.style.display = story.decisionAvailable ? 'block' : 'none';
   }, 120);
 
   window.addEventListener('beforeunload', () => game.dispose());

@@ -7,11 +7,13 @@ import { InputManager } from './InputManager';
 import { PALETTE } from './Palette';
 import { PlayerController } from './PlayerController';
 import { getQualitySettings } from './QualitySettings';
+import { LevelManager } from './story/LevelManager';
 import type { GraphicsLevel } from './QualitySettings';
+import type { ZoneName } from './EnvironmentManager';
 
 /**
  * Game — owns the Babylon engine/scene and wires the environment, the player
- * controller, the camera manager, and the combat system together.
+ * controller, the camera manager, the combat system, and the story director.
  */
 export class Game {
   readonly engine: Engine;
@@ -19,6 +21,7 @@ export class Game {
   readonly environment: EnvironmentManager;
   readonly player: PlayerController;
   readonly combat: CombatSystem;
+  readonly story: LevelManager;
 
   private readonly cameraMgr: CameraManager;
   private readonly input: InputManager;
@@ -50,6 +53,14 @@ export class Game {
     this.combat = new CombatSystem(this.scene, this.input, this.player, this.cameraMgr, this.environment);
     this.player.combatManaged = true;
 
+    this.story = new LevelManager({
+      applyZone: (zone) => this.goToZone(zone),
+      onMissionComplete: () => {},
+      onFailure: () => {},
+      onGlitch: () => {},
+    });
+    this.story.startNewGame();
+
     // Aim from the active camera's yaw.
     this.player.aimDirProvider = () => {
       const alpha = this.cameraMgr.camera.alpha;
@@ -72,9 +83,22 @@ export class Game {
       this.player.update(dt);
       this.combat.update(dt);
       this.cameraMgr.update(dt);
+      this.story.update(dt, {
+        playerPos: this.player.root.position,
+        aliveEnemies: this.combat.enemies.alive.length,
+        zone: this.environment.getZoneName(),
+      });
     }
 
     this.scene.render();
+  }
+
+  /** Scene transition: switch the environment zone and teleport the player. */
+  private goToZone(zone: ZoneName): void {
+    this.environment.setZone(zone);
+    const spawn = this.environment.getSpawn();
+    this.player.root.position.copyFrom(spawn);
+    this.player.setCheckpoint(spawn.clone());
   }
 
   setQuality(level: GraphicsLevel): void {

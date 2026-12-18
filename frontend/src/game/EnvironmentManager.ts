@@ -129,6 +129,12 @@ export class EnvironmentManager {
     return zone;
   }
 
+  setZone(zone: ZoneName): void {
+    const i = this.order.indexOf(zone);
+    if (i >= 0) this.index = i;
+    this.loadZone(zone);
+  }
+
   getSpawn(): Vector3 {
     return (this.spawnPoints.get(this.current) ?? new Vector3(0, 3, -16)).clone();
   }
