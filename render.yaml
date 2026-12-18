@@ -48,10 +48,10 @@ services:
         fromDatabase:
           name: codequest-db
           property: password
-      # CORS: after first deploy, set this to your frontend public URL, e.g.
-      #   https://codequest-frontend.onrender.com
+      # CORS: the frontend's public URL (must match the deployed frontend URL).
       - key: ALLOWED_ORIGINS
-        sync: false
+        value: https://codequest-frontend.onrender.com
+        sync: true
 
   # ---------------- Frontend (Babylon.js + Vite static) ----------------
   - type: web
@@ -63,8 +63,7 @@ services:
     publishPath: dist
     envVars:
       # Baked into the bundle at build time -> the deployed backend HTTPS URL.
+      # (Render Blueprint does not support fromService refs; use the predictable
+      #  onrender.com URL for the backend service, and adjust if it differs.)
       - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: codequest-backend
-          property: url
+        value: https://codequest-backend.onrender.com
